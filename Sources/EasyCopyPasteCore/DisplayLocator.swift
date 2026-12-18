@@ -8,6 +8,13 @@ public enum DisplayLocator {
     }
 }
 
+public enum PanelDismissPolicy {
+    /// 面板顯示中、且點擊落在面板外（座標系需與 `panelFrame` 相同）時收起面板。
+    public static func shouldDismiss(click: CGPoint, panelFrame: CGRect, isPanelVisible: Bool) -> Bool {
+        isPanelVisible && !panelFrame.contains(click)
+    }
+}
+
 /// 同一個快捷鍵按住不放時，系統會一直送「按下」事件；只有放開後（或停止重複超過 `repeatWindow`）再按才算新的一次。
 public struct HotKeyPressGate {
     public let repeatWindow: TimeInterval

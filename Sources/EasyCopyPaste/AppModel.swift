@@ -240,7 +240,7 @@ final class AppModel: ObservableObject {
         let panelWasVisible = panelController.isVisible
         let shouldHidePanel = panelWasVisible && mode.source != .window
         if shouldHidePanel {
-            panelController.hide()
+            panelController.hideKeepingSelection()
             try? await Task.sleep(nanoseconds: 120_000_000)
         }
 

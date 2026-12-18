@@ -21,6 +21,20 @@ final class DisplayLocatorTests: XCTestCase {
     }
 }
 
+final class PanelDismissPolicyTests: XCTestCase {
+    private let frame = CGRect(x: 100, y: 100, width: 400, height: 560)
+
+    func testClickOutsideVisiblePanelDismisses() {
+        XCTAssertTrue(PanelDismissPolicy.shouldDismiss(click: CGPoint(x: 50, y: 300), panelFrame: frame, isPanelVisible: true))
+        XCTAssertTrue(PanelDismissPolicy.shouldDismiss(click: CGPoint(x: 300, y: 700), panelFrame: frame, isPanelVisible: true))
+    }
+
+    func testClickInsideOrHiddenPanelKeepsState() {
+        XCTAssertFalse(PanelDismissPolicy.shouldDismiss(click: CGPoint(x: 300, y: 300), panelFrame: frame, isPanelVisible: true))
+        XCTAssertFalse(PanelDismissPolicy.shouldDismiss(click: CGPoint(x: 50, y: 300), panelFrame: frame, isPanelVisible: false))
+    }
+}
+
 final class HotKeyPressGateTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 

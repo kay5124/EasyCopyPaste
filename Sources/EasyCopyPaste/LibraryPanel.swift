@@ -26,8 +26,9 @@ final class FloatingPanel: NSPanel {
         animationBehavior = .utilityWindow
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         minSize = NSSize(width: 340, height: 360)
-        standardWindowButton(.miniaturizeButton)?.isHidden = true
-        standardWindowButton(.zoomButton)?.isHidden = true
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            standardWindowButton(button)?.isHidden = true
+        }
     }
 
     override var canBecomeKey: Bool { true }
@@ -47,6 +48,7 @@ final class FloatingPanel: NSPanel {
 final class LibraryPanelController: NSObject, NSWindowDelegate {
     private unowned let model: AppModel
     private var panel: FloatingPanel?
+    private var outsideClickMonitor: Any?
     private static let frameAutosaveName = "EasyCopyPasteLibraryPanel"
 
     init(model: AppModel) {
@@ -63,10 +65,38 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
         let panel = panel ?? makePanel()
         model.refreshPermission()
         panel.orderFrontRegardless()
+        startWatchingOutsideClicks()
     }
 
     func hide() {
+        hideKeepingSelection()
+        model.selection.removeAll()
+    }
+
+    func hideKeepingSelection() {
+        stopWatchingOutsideClicks()
         panel?.orderOut(nil)
+    }
+
+    /// 全域滑鼠監聽只收「送往其他 App」的點擊，不需要輔助使用權限；點自己的設定視窗或選單列不會收起面板。
+    private func startWatchingOutsideClicks() {
+        guard outsideClickMonitor == nil else { return }
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            let click = NSEvent.mouseLocation
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel else { return }
+                if PanelDismissPolicy.shouldDismiss(click: click, panelFrame: panel.frame, isPanelVisible: panel.isVisible) {
+                    self.hide()
+                }
+            }
+        }
+    }
+
+    private func stopWatchingOutsideClicks() {
+        if let monitor = outsideClickMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        outsideClickMonitor = nil
     }
 
     private func makePanel() -> FloatingPanel {
@@ -120,6 +150,7 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        stopWatchingOutsideClicks()
         model.selection.removeAll()
     }
 }
@@ -155,7 +186,8 @@ struct LibraryView: View {
             Divider().opacity(0.5)
             footer
         }
-        .background(VisualEffectBackground(material: .popover))
+        .background(VisualEffectBackground(material: .popover).ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: .top)
         .tint(Brand.accent)
         .onChange(of: model.tab) {
             confirmingClear = false
@@ -174,9 +206,24 @@ struct LibraryView: View {
                     model.showSettings()
                 } label: {
                     Image(systemName: "gearshape")
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .help("設定")
+                Button {
+                    model.hidePanel()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("關閉（Esc）")
+                .accessibilityLabel("關閉縮圖面板")
             }
             Picker("", selection: $model.tab) {
                 Text("本次批次（\(model.pendingIDs.count)）").tag(LibraryTab.batch)
@@ -186,7 +233,7 @@ struct LibraryView: View {
             .labelsHidden()
         }
         .padding(.horizontal, 14)
-        .padding(.top, 30)
+        .padding(.top, 14)
         .padding(.bottom, 10)
     }
 

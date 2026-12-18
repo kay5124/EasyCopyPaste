@@ -37,20 +37,27 @@ enum DevPreviewRenderer {
         }
     }
 
+    /// 面板用真正的 `FloatingPanel`（含標題列、安全區域）渲染整個視窗框，才抓得到按鈕跑出背景外之類的問題。
     private static func render<Content: View>(_ view: Content, size: NSSize, appearance: NSAppearance?, to url: URL) async {
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let isPanel = Content.self == LibraryView.self
+        let window: NSWindow = isPanel
+            ? FloatingPanel(contentRect: NSRect(origin: .zero, size: size))
+            : NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
-        window.backgroundColor = appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.95, alpha: 1)
+        if !isPanel {
+            window.backgroundColor = appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.95, alpha: 1)
+        }
         let hosting = NSHostingView(rootView: view)
-        hosting.frame = NSRect(origin: .zero, size: size)
         window.contentView = hosting
+        window.setContentSize(size)
         hosting.layoutSubtreeIfNeeded()
         try? await Task.sleep(nanoseconds: 900_000_000)
         hosting.layoutSubtreeIfNeeded()
-        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        let target = (isPanel ? hosting.superview : nil) ?? hosting
+        guard let rep = target.bitmapImageRepForCachingDisplay(in: target.bounds) else { return }
+        target.cacheDisplay(in: target.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         window.close()
     }
