@@ -29,5 +29,5 @@
 
 - [ ] New or changed logic in `EasyCopyPasteCore` is covered by XCTest.
 - [ ] No new network access, clipboard reading, or Accessibility requirement (or it is opt-in and documented).
-- [ ] README / README.zh-TW / CHANGELOG are updated if user-facing behavior changed.
+- [ ] README / README.en / CHANGELOG are updated if user-facing behavior changed.
 - [ ] No personal information in screenshots, logs, or test fixtures.

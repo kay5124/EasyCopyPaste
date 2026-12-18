@@ -83,7 +83,7 @@ Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `chore`. A `fix:`
 - [ ] `swift build`, `swift test`, and `SIGN_IDENTITY=- bash scripts/build-app.sh` pass locally.
 - [ ] New or changed logic in `EasyCopyPasteCore` has XCTest coverage.
 - [ ] UI changes include screenshots (light and dark mode when relevant).
-- [ ] README, README.zh-TW, and CHANGELOG are updated when user-facing behavior changes.
+- [ ] README, README.en, and CHANGELOG are updated when user-facing behavior changes.
 - [ ] No new Accessibility, network, or clipboard-reading behavior (or it is opt-in and documented).
 
 ## Releasing (maintainers)

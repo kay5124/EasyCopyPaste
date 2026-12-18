@@ -1,78 +1,75 @@
-<p align="right">English | <a href="README.zh-TW.md">繁體中文</a></p>
+<p align="right">繁體中文 | <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="docs/images/logo.png" width="128" height="128" alt="EasyCopyPaste app icon">
+  <img src="docs/images/logo.png" width="128" height="128" alt="EasyCopyPaste App 圖示">
 </p>
 
 <h1 align="center">EasyCopyPaste</h1>
 
 <p align="center">
-  <strong>Shoot a burst of screenshots, copy them all with one shortcut, paste straight into any chat.</strong><br>
-  A native macOS menu bar app. 100% local, no Accessibility permission, zero network requests.
+  <strong>連拍幾張截圖，一個快捷鍵全部複製，直接貼進聊天視窗。</strong><br>
+  原生 macOS 選單列 App。100% 本機運作、不需要輔助使用權限、零網路請求。
 </p>
 
 <p align="center">
-  <a href="https://github.com/kay5124/EasyCopyPaste/actions/workflows/ci.yml"><img src="https://github.com/kay5124/EasyCopyPaste/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/kay5124/EasyCopyPaste/actions/workflows/ci.yml"><img src="https://github.com/kay5124/EasyCopyPaste/actions/workflows/ci.yml/badge.svg" alt="CI 狀態"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-111111?logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/SwiftPM-ready-F05138?logo=swift&logoColor=white" alt="Swift Package Manager">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B82F6" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Accessibility%20permission-not%20required-22A06B" alt="No Accessibility permission required">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3B82F6" alt="MIT 授權"></a>
+  <img src="https://img.shields.io/badge/Accessibility%20permission-not%20required-22A06B" alt="不需要輔助使用權限">
 </p>
 
 <p align="center">
-  <img src="docs/images/panel-dark.png" width="400" alt="Floating thumbnail panel in dark mode with two screenshots selected">
+  <img src="docs/images/panel-dark.png" width="400" alt="深色模式的浮動縮圖面板，已勾選兩張截圖">
   &nbsp;
-  <img src="docs/images/panel-light.png" width="400" alt="Floating thumbnail panel in light mode showing capture history">
+  <img src="docs/images/panel-light.png" width="400" alt="淺色模式的浮動縮圖面板，顯示全部歷史">
 </p>
 
-> [!NOTE]
-> The interface is currently in Traditional Chinese. English localization is the top item on the [roadmap](#roadmap) and contributions are very welcome.
+## 為什麼要用 EasyCopyPaste？
 
-## Why EasyCopyPaste?
+在聊天裡分享好幾張截圖，通常得這樣做：截一張、切過去貼、切回來、再截一張……EasyCopyPaste 把它變成一條流程：
 
-Sharing several screenshots in a chat usually means: take one, switch apps, paste, switch back, repeat. EasyCopyPaste turns that into a single flow:
+1. **連續截圖。** 每張截圖都會自動進入「本次批次」，並立刻寫入剪貼簿。
+2. **一鍵複製整批。** 按 <kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd>，本次批次的所有截圖依拍攝順序（舊→新）一次放上剪貼簿。
+3. **按 <kbd>⌘</kbd><kbd>V</kbd> 貼上。** 聊天 App 一次收到全部截圖；這一批同時自動歸檔，下一輪從乾淨的批次開始。
 
-1. **Capture in bursts.** Every screenshot lands in the current batch and is copied to the clipboard right away.
-2. **Copy the whole batch.** Press <kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd> and every screenshot from the batch is placed on the clipboard, oldest first.
-3. **Paste with <kbd>⌘</kbd><kbd>V</kbd>.** Your chat app receives all of them at once, and the batch is archived automatically so the next burst starts clean.
+它不模擬任何按鍵，也不讀取你的剪貼簿歷史，只在你要求時「寫入」剪貼簿。所以不需要輔助使用權限，只需要每個截圖工具都要的「螢幕錄製」權限。
 
-It never simulates key presses and never reads your clipboard history. It only *writes* to the clipboard when you ask it to, so it needs no Accessibility permission, only Screen Recording, which every screenshot tool needs.
+## 功能
 
-## Features
-
-- **Three capture modes**
-  - **Full screen**: captures the display under your mouse pointer, so external monitors work as expected.
-  - **Focused window**: captures the frontmost app's window, and never the EasyCopyPaste panel or HUD.
-  - **Region**: interactive selection. Pressing <kbd>Esc</kbd> cancels cleanly without leaving an empty record or file.
-- **Current batch with auto-archive.** New captures join the batch. Copying the batch archives it while keeping everything in history, so you can paste or drag it again later.
-- **Clipboard only, never steals focus.** A single image is written as both PNG data and a file URL; multiple images are written as file URLs in capture order. Toasts are shown in a non-activating HUD.
-- **Floating thumbnail panel** (<kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd>). A non-activating `NSPanel` with batch and history tabs. Drag one or several thumbnails straight into any chat app or editor that accepts dropped image files; each thumbnail is a real PNG file URL. Clicking anywhere outside the panel closes it.
-- **Select, copy, delete.** Multi-select with click, <kbd>⌘</kbd><kbd>A</kbd>, <kbd>⌘</kbd><kbd>C</kbd>, and <kbd>⌫</kbd>, plus a right-click menu and a confirmed "clear history". Deleting a record also deletes its PNG file.
-- **Automatic retention.** Keep the newest *N* captures (default 20, range 5 to 200). Older captures and their files are removed automatically, including when you lower the limit.
-- **Customizable global shortcuts** with conflict detection and per-shortcut or global reset to defaults.
+- **三種截圖模式**
+  - **全螢幕**：截滑鼠所在的那個螢幕，接外接螢幕也截得對。
+  - **焦點視窗**：截前景 App 的視窗，不會截到 EasyCopyPaste 自己的面板或提示。
+  - **框選區域**：互動框選；按 <kbd>Esc</kbd> 取消時不會留下空紀錄或空檔。
+- **本次批次與自動歸檔。** 新截圖會加入本次批次；複製整批後自動歸檔，所有截圖仍保留在歷史裡，之後可以再貼或再拖。
+- **只寫剪貼簿，不搶焦點。** 單張同時寫入 PNG 圖片資料與檔案 URL；多張依拍攝順序寫入檔案 URL。提示以不啟用 App 的 HUD 顯示。
+- **浮動縮圖面板**（<kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd>）。不啟用 App 的 `NSPanel`，分成「本次批次」與「全部歷史」。可以拖一張或多張縮圖，直接丟進任何接受圖片檔的聊天 App 或編輯器（每張都是真實的 PNG 檔案 URL）。點面板以外的地方就會自動收起。
+- **勾選、複製、刪除。** 點擊勾選，並支援 <kbd>⌘</kbd><kbd>A</kbd>、<kbd>⌘</kbd><kbd>C</kbd>、<kbd>⌫</kbd>、右鍵選單，以及需要確認的「清空歷史」。刪除紀錄會一併刪除 PNG 檔。
+- **自動上限淘汰。** 只保留最新 *N* 張（預設 20 張，可設 5～200）。超過時自動刪除最舊的截圖與檔案；調低上限時也會立即生效。
+- **自訂全域快捷鍵。** 具衝突檢查，可單項或全部恢復預設。
 
 <p align="center">
-  <img src="docs/images/settings.png" width="520" alt="Settings window with retention limit, global shortcuts, capture folder and permission status">
+  <img src="docs/images/settings.png" width="520" alt="設定視窗：保存張數、全域快捷鍵、截圖資料夾與權限狀態">
 </p>
 
-## Keyboard Shortcuts
+## 快捷鍵
 
-| Action | Default shortcut |
+| 動作 | 預設快捷鍵 |
 | --- | --- |
-| Capture full screen (display under the pointer) | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>1</kbd> |
-| Capture focused window | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>2</kbd> |
-| Capture region (<kbd>Esc</kbd> to cancel) | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>3</kbd> |
-| Copy latest screenshot | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>V</kbd> |
-| Copy current batch and archive it | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd> |
-| Show or hide the thumbnail panel | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd> |
+| 全螢幕截圖（滑鼠所在螢幕） | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>1</kbd> |
+| 焦點視窗截圖 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>2</kbd> |
+| 框選區域截圖（<kbd>Esc</kbd> 取消） | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>3</kbd> |
+| 複製最新截圖 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>V</kbd> |
+| 複製本次批次並歸檔 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd> |
+| 顯示／隱藏縮圖面板 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd> |
 
-All shortcuts can be changed in **Settings**. Shortcuts are registered with Carbon `RegisterEventHotKey`, which does not require the Accessibility permission. Some macOS versions refuse to register shortcuts that use only <kbd>⌥</kbd> or <kbd>⌥</kbd><kbd>⇧</kbd>; if that happens, Settings shows the error and you can add <kbd>⌃</kbd> or <kbd>⌘</kbd>.
+所有快捷鍵都能在**設定**中更改。快捷鍵使用 Carbon `RegisterEventHotKey` 註冊，不需要輔助使用權限。部分 macOS 版本會拒絕註冊只用 <kbd>⌥</kbd> 或 <kbd>⌥</kbd><kbd>⇧</kbd> 的組合；遇到時設定頁會顯示錯誤，改成加上 <kbd>⌃</kbd> 或 <kbd>⌘</kbd> 即可。
 
-## Installation
+## 安裝
 
-### Build and install from source (recommended)
+### 從原始碼編譯並安裝（建議）
 
-Requirements: macOS 14 Sonoma or later and Xcode 15.3 or later (Swift 5.10 or later).
+需求：macOS 14 Sonoma 以上，以及 Xcode 15.3 以上（Swift 5.10 以上）。
 
 ```bash
 git clone https://github.com/kay5124/EasyCopyPaste.git
@@ -80,77 +77,77 @@ cd EasyCopyPaste
 bash scripts/install-app.sh
 ```
 
-`install-app.sh` builds a release binary, assembles and signs `EasyCopyPaste.app`, installs it to `/Applications`, registers it with Spotlight, and launches it. Use `INSTALL_DIR=~/Applications` to install for your user only.
+`install-app.sh` 會編譯 release 版、組裝並簽名 `EasyCopyPaste.app`、安裝到 `/Applications`、註冊 Spotlight，然後啟動 App。想只裝給自己這個使用者，可以加上 `INSTALL_DIR=~/Applications`。
 
-To only build the bundle without installing:
+只打包、不安裝：
 
 ```bash
-bash scripts/build-app.sh   # produces dist/EasyCopyPaste.app
+bash scripts/build-app.sh   # 產出 dist/EasyCopyPaste.app
 ```
 
-### Screen Recording permission and code signing
+### 螢幕錄製權限與程式碼簽名
 
-The first capture asks for **Screen Recording** permission in *System Settings › Privacy & Security › Screen Recording*. Quit and reopen the app after granting it.
+第一次截圖時，系統會要求在「系統設定 › 隱私權與安全性 › 螢幕錄製」授權。授權後請結束並重新開啟 App。
 
-macOS ties this permission to the app's code signature:
+macOS 把這個權限綁在 App 的簽名上：
 
-- If your keychain has an **Apple Development** certificate (any free Apple ID signed into Xcode provides one), the scripts use it automatically. The signature stays stable, so rebuilding keeps the permission.
-- Otherwise the app is **ad-hoc signed** and macOS treats every rebuild as a new app, so you need to grant the permission again. Set `SIGN_IDENTITY="Your Identity"` to choose a certificate explicitly.
+- 鑰匙圈裡有 **Apple Development** 憑證時（任何登入 Xcode 的免費 Apple ID 都有），腳本會自動使用。簽名固定，重新打包後權限不會失效。
+- 沒有憑證時改用 **ad-hoc 簽名**，macOS 會把每次重新打包都當成新 App，需要重新授權。也可以用 `SIGN_IDENTITY="你的憑證名稱"` 指定憑證。
 
-### Prebuilt releases
+### 預先編譯的版本
 
-Tagged versions publish `EasyCopyPaste-vX.Y.Z-macos.zip` and `SHA256SUMS.txt` on the [Releases](https://github.com/kay5124/EasyCopyPaste/releases) page. These builds are ad-hoc signed and not notarized, so on first launch right-click the app and choose **Open**, or run:
+每個版本標籤都會在 [Releases](https://github.com/kay5124/EasyCopyPaste/releases) 發佈 `EasyCopyPaste-vX.Y.Z-macos.zip` 與 `SHA256SUMS.txt`。這些版本是 ad-hoc 簽名、尚未經過公證，第一次開啟請對 App 按右鍵選「打開」，或執行：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/EasyCopyPaste.app
 ```
 
-A notarized build and a Homebrew Cask are planned.
+已規劃提供經過公證的版本與 Homebrew Cask。
 
-## Architecture
+## 架構
 
-| Module | Responsibility | Tested by |
+| 模組 | 職責 | 測試方式 |
 | --- | --- | --- |
-| `EasyCopyPasteCore` | Pure, dependency-injected logic: `CaptureStore` (history, batch, retention, `index.json` persistence and self-healing), `PasteboardService` and `ClipboardActions` (clipboard contract), `HotKeyConfiguration` (defaults, conflicts, persistence), `WindowLocator` and `DisplayLocator` (target selection), `ScreenCaptureCommand` (`screencapture` arguments). | XCTest (`Tests/EasyCopyPasteCoreTests`), using temporary directories and in-memory fakes |
-| `EasyCopyPaste` | AppKit and SwiftUI shell: menu bar item, Carbon hotkeys, HUD, floating panel with multi-item `NSDraggingSource`, settings window, `screencapture` process runner, `os.Logger` diagnostics. | Build checks plus manual verification; `--render-previews` renders the UI off-screen |
+| `EasyCopyPasteCore` | 可注入相依的純邏輯：`CaptureStore`（歷史、批次、上限淘汰、`index.json` 持久化與自我修復）、`PasteboardService` 與 `ClipboardActions`（剪貼簿寫入規則）、`HotKeyConfiguration`（預設值、衝突、持久化）、`WindowLocator` 與 `DisplayLocator`（擷取目標選擇）、`ScreenCaptureCommand`（`screencapture` 參數）。 | XCTest（`Tests/EasyCopyPasteCoreTests`），使用暫存資料夾與記憶體假物件 |
+| `EasyCopyPaste` | AppKit 與 SwiftUI 介面層：選單列、Carbon 快捷鍵、HUD、支援多檔 `NSDraggingSource` 的浮動面板、設定視窗、`screencapture` 程序執行、`os.Logger` 診斷日誌。 | 編譯檢查加人工驗證；`--render-previews` 可離屏渲染介面 |
 
-Data lives in `~/Library/Application Support/EasyCopyPaste/` (`captures/*.png` and `index.json`). Settings live in `UserDefaults`.
+資料存放在 `~/Library/Application Support/EasyCopyPaste/`（`captures/*.png` 與 `index.json`），設定存在 `UserDefaults`。
 
-## Development & Testing
+## 開發與測試
 
 ```bash
-swift build          # debug build
-swift test           # unit tests for EasyCopyPasteCore
+swift build          # 除錯版編譯
+swift test           # EasyCopyPasteCore 單元測試
 bash scripts/build-app.sh
 ```
 
-Diagnostic logs (shortcut registration, received shortcuts, `screencapture` exit codes):
+診斷日誌（快捷鍵註冊結果、收到的快捷鍵、`screencapture` 結束碼）：
 
 ```bash
 /usr/bin/log show --last 10m --predicate 'subsystem == "app.easycopypaste"'
 ```
 
-Render the UI to PNG files without opening windows or registering shortcuts, which is useful for reviewing UI changes:
+不開視窗、不註冊快捷鍵，把介面渲染成 PNG，方便檢查 UI 改動：
 
 ```bash
 dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews
 ```
 
-## Contributing
+## 參與貢獻
 
-Bug reports, ideas, and pull requests are all welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, architecture boundaries, and the pull request checklist, and follow our [Code of Conduct](CODE_OF_CONDUCT.md). For security issues, see [SECURITY.md](SECURITY.md).
+歡迎回報問題、提出想法或送 Pull Request。開發環境、架構邊界與 PR 檢查清單請看 [CONTRIBUTING.md](CONTRIBUTING.md)，並請遵守[行為準則](CODE_OF_CONDUCT.md)。安全性問題請看 [SECURITY.md](SECURITY.md)。
 
-### Roadmap
+### 規劃方向
 
-Contributions in these areas are especially appreciated:
+特別歡迎以下方向的貢獻：
 
-- [ ] English UI and a localization pipeline (String Catalog)
-- [ ] Homebrew Cask and notarized releases
-- [ ] Launch at login (`SMAppService`)
-- [ ] Optional, opt-in auto-paste for users who are willing to grant Accessibility
-- [ ] Capture all displays at once
-- [ ] Lightweight annotation (arrows, highlights, blur) before copying
+- [ ] 英文介面與在地化流程（String Catalog）
+- [ ] Homebrew Cask 與經過公證的版本
+- [ ] 開機自動啟動（`SMAppService`）
+- [ ] 選用的自動貼上（需使用者主動開啟並授權輔助使用）
+- [ ] 一次截下所有螢幕
+- [ ] 複製前的簡易標註（箭頭、螢光筆、馬賽克）
 
-## License
+## 授權
 
-EasyCopyPaste is released under the [MIT License](LICENSE).
+EasyCopyPaste 以 [MIT 授權](LICENSE)釋出。
