@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
 ### Added
 
 - Automatic update check: on by default, checks GitHub Releases once at launch and then every 10 minutes; can be turned off in Settings, which stops the timer immediately. Uses `ETag` / `If-None-Match`, so a `304 Not Modified` reuses the cached result and doesn't count against GitHub's rate limit. Drafts and prereleases are ignored.
@@ -39,5 +41,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `scripts/build-app.sh` to build a signed `.app` bundle (Apple Development certificate when available, ad-hoc otherwise), and `scripts/install-app.sh` to install it to `/Applications` and register it with Spotlight.
 - XCTest suite for `EasyCopyPasteCore`, GitHub Actions CI, and a tag-triggered release workflow.
 
-[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kay5124/EasyCopyPaste/releases/tag/v1.0.0
