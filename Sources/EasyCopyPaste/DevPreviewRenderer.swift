@@ -1,0 +1,57 @@
+import AppKit
+import SwiftUI
+
+/// 開發驗收用：`EasyCopyPaste --render-previews <dir>` 不顯示任何視窗、不註冊快捷鍵，
+/// 只把面板與設定頁以深淺色離屏渲染成 PNG 後結束。
+@MainActor
+enum DevPreviewRenderer {
+    static let flag = "--render-previews"
+
+    static var requestedDirectory: URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+    }
+
+    static func run(model: AppModel, into directory: URL) {
+        Task { @MainActor in
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let appearances: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
+            for (suffix, appearanceName) in appearances {
+                let appearance = NSAppearance(named: appearanceName)
+                for tab in LibraryTab.allCases {
+                    model.tab = tab
+                    model.selection = []
+                    await render(LibraryView(model: model), size: NSSize(width: 400, height: 560), appearance: appearance,
+                                 to: directory.appendingPathComponent("panel-\(tab.rawValue)-\(suffix).png"))
+                }
+                model.tab = .history
+                model.selection = Set(model.records.prefix(2).map(\.id))
+                await render(LibraryView(model: model), size: NSSize(width: 400, height: 560), appearance: appearance,
+                             to: directory.appendingPathComponent("panel-selection-\(suffix).png"))
+                model.selection = []
+                await render(SettingsView(model: model), size: NSSize(width: 520, height: 720), appearance: appearance,
+                             to: directory.appendingPathComponent("settings-\(suffix).png"))
+            }
+            exit(0)
+        }
+    }
+
+    private static func render<Content: View>(_ view: Content, size: NSSize, appearance: NSAppearance?, to url: URL) async {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.backgroundColor = appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.95, alpha: 1)
+        let hosting = NSHostingView(rootView: view)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        window.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        hosting.layoutSubtreeIfNeeded()
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        window.close()
+    }
+}

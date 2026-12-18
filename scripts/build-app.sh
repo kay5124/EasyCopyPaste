@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# 建置 dist/EasyCopyPaste.app：release 編譯 → 組 bundle → SVG 轉 AppIcon.icns → Info.plist → ad-hoc 簽名 → 驗證結構。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+APP_NAME="EasyCopyPaste"
+BUNDLE_ID="${BUNDLE_ID:-app.easycopypaste.EasyCopyPaste}"
+VERSION="${VERSION:-1.0.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
+MIN_MACOS="14.0"
+DIST_DIR="$ROOT/dist"
+APP_DIR="$DIST_DIR/$APP_NAME.app"
+ICON_SVG="$ROOT/assets/icon.svg"
+
+WORK_DIR="$(mktemp -d)"
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+echo "==> swift build -c release"
+swift build -c release --product "$APP_NAME"
+BIN_DIR="$(swift build -c release --show-bin-path)"
+
+echo "==> 組裝 $APP_DIR"
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+cp "$BIN_DIR/$APP_NAME" "$APP_DIR/Contents/MacOS/$APP_NAME"
+chmod 755 "$APP_DIR/Contents/MacOS/$APP_NAME"
+
+echo "==> 由 assets/icon.svg 產生 AppIcon.icns"
+ICONSET="$WORK_DIR/AppIcon.iconset"
+BASE_PNG="$WORK_DIR/$(basename "$ICON_SVG").png"
+# qlmanage 走 WebKit，SVG 文字的 dy 位移才正確；NSImage 的 SVG 渲染會忽略 dy，只當後備。
+mkdir -p "$ICONSET"
+if qlmanage -t -s 1024 -o "$WORK_DIR" "$ICON_SVG" >/dev/null 2>&1 && [ -s "$BASE_PNG" ]; then
+    for spec in 16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:icon_128x128 \
+        256:icon_128x128@2x 256:icon_256x256 512:icon_256x256@2x 512:icon_512x512 1024:icon_512x512@2x; do
+        sips -z "${spec%%:*}" "${spec%%:*}" "$BASE_PNG" --out "$ICONSET/${spec#*:}.png" >/dev/null
+    done
+else
+    echo "    qlmanage 轉檔失敗，改用 NSImage 後備方案"
+    xcrun swiftc -O "$ROOT/scripts/render-icon.swift" -o "$WORK_DIR/render-icon"
+    "$WORK_DIR/render-icon" "$ICON_SVG" "$ICONSET"
+fi
+iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+echo "==> 寫入 Info.plist"
+cat > "$APP_DIR/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_TW</string>
+    <key>CFBundleDisplayName</key>
+    <string>$APP_NAME</string>
+    <key>CFBundleExecutable</key>
+    <string>$APP_NAME</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>$BUNDLE_ID</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh-Hant</string>
+    </array>
+    <key>CFBundleName</key>
+    <string>$APP_NAME</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$VERSION</string>
+    <key>CFBundleVersion</key>
+    <string>$BUILD_NUMBER</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>$MIN_MACOS</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>
+PLIST
+printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
+
+echo "==> ad-hoc 簽名"
+codesign --force --sign - --identifier "$BUNDLE_ID" --timestamp=none "$APP_DIR"
+
+echo "==> 驗證 bundle"
+fail() { echo "驗證失敗：$1" >&2; exit 1; }
+[ -x "$APP_DIR/Contents/MacOS/$APP_NAME" ] || fail "缺少可執行檔"
+[ -s "$APP_DIR/Contents/Resources/AppIcon.icns" ] || fail "缺少 AppIcon.icns"
+plutil -lint "$APP_DIR/Contents/Info.plist" >/dev/null || fail "Info.plist 格式錯誤"
+[ "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$APP_DIR/Contents/Info.plist")" = "true" ] || fail "LSUIElement 不是 true"
+file "$APP_DIR/Contents/MacOS/$APP_NAME" | grep -q "Mach-O" || fail "可執行檔不是 Mach-O"
+codesign --verify --strict --verbose=1 "$APP_DIR" || fail "簽名驗證失敗"
+
+echo "完成：$APP_DIR"
+echo "    架構：$(lipo -archs "$APP_DIR/Contents/MacOS/$APP_NAME")"
+echo "    版本：$VERSION ($BUILD_NUMBER)  Bundle ID：$BUNDLE_ID"
