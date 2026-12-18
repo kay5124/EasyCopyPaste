@@ -39,7 +39,7 @@ The project has two targets. Keep the boundary clean:
 Project principles that pull requests should respect:
 
 - **Never simulate key presses or require the Accessibility permission** by default. Any opt-in feature that needs it must be clearly labeled and off by default.
-- **No network requests.** EasyCopyPaste is 100% local.
+- **No new network requests.** Screenshots and clipboard contents stay 100% local, with zero telemetry. The only network request is the optional update check (`UpdateChecker`, GitHub Releases version lookup, can be turned off in Settings); don't add others, and never send captures or personal data.
 - **Never read clipboard history.** The app only writes to the clipboard when the user asks.
 - **Don't steal focus.** Panels and HUDs stay non-activating.
 

@@ -27,6 +27,7 @@ final class AppModel: ObservableObject {
     let store: CaptureStore
     let thumbnails = ThumbnailCache()
     let hud = HUDController()
+    let updates: UpdateCenter
     var onStateChange: (() -> Void)?
 
     private let clipboard: ClipboardActions
@@ -46,6 +47,7 @@ final class AppModel: ObservableObject {
         store = CaptureStore(rootDirectory: CaptureStore.defaultRootDirectory, retentionLimit: appSettings.retentionLimit)
         clipboard = ClipboardActions(store: store, pasteboard: PasteboardService(writer: SystemPasteboardWriter()))
         locator = WindowLocator(provider: CGWindowListProvider(), ownPID: ProcessInfo.processInfo.processIdentifier)
+        updates = UpdateCenter(defaults: defaults, hud: hud)
     }
 
     func start(registerHotKeys: Bool = true) {

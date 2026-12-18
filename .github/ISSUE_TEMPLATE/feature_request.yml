@@ -30,7 +30,7 @@ body:
     id: principles
     attributes:
       label: Project principles
-      description: EasyCopyPaste stays 100% local and permission-light. Please confirm what your idea needs.
+      description: EasyCopyPaste keeps screenshots and clipboard 100% local (the optional update check is the only network request) and stays permission-light. Please confirm what your idea needs.
       options:
         - label: Works without network access.
         - label: Works without the Accessibility permission (or is opt-in and off by default).

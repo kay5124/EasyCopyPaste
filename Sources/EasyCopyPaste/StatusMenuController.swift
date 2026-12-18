@@ -11,27 +11,39 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     init(model: AppModel) {
         self.model = model
         super.init()
-        if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "EasyCopyPaste")
-            image?.isTemplate = true
-            button.image = image
-            button.imagePosition = .imageLeading
-        }
+        statusItem.button?.imagePosition = .imageLeading
         menu.delegate = self
         statusItem.menu = menu
         model.onStateChange = { [weak self] in self?.refreshButton() }
+        model.updates.onChange = { [weak self] in self?.refreshButton() }
         refreshButton()
     }
 
     private func refreshButton() {
         let count = model.pendingIDs.count
+        let update = model.updates.menuRelease
         statusItem.button?.title = count > 0 ? " \(count)" : ""
-        statusItem.button?.toolTip = count > 0 ? "EasyCopyPaste · 本次批次 \(count) 張" : "EasyCopyPaste"
+        statusItem.button?.image = StatusIcon.image(showingUpdateBadge: update != nil)
+        var tooltip = count > 0 ? ["EasyCopyPaste · 本次批次 \(count) 張"] : ["EasyCopyPaste"]
+        if let update { tooltip.append("有新版本 \(update.version.displayString)") }
+        statusItem.button?.toolTip = tooltip.joined(separator: "\n")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let pending = model.pendingIDs.count
+
+        if let update = model.updates.menuRelease {
+            let updateItem = ClosureMenuItem(title: "有新版本 \(update.version.displayString) — 前往下載…", symbol: "arrow.down.circle.fill") { [weak self] in
+                self?.model.updates.openDownloadPage(update)
+            }
+            updateItem.attributedTitle = NSAttributedString(string: updateItem.title, attributes: [
+                .font: NSFont.menuFont(ofSize: 0).bold,
+                .foregroundColor: NSColor.controlAccentColor,
+            ])
+            menu.addItem(updateItem)
+            menu.addItem(.separator())
+        }
 
         menu.addItem(item(.captureFullScreen, symbol: "macwindow.on.rectangle") { [weak self] in
             self?.model.capture(.fullScreen, delay: Self.menuCloseDelay)
@@ -67,6 +79,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         menu.addItem(ClosureMenuItem(title: "開啟截圖資料夾", symbol: "folder") { [weak self] in self?.model.openCapturesFolder() })
         menu.addItem(ClosureMenuItem(title: "設定…", symbol: "gearshape", keyEquivalent: ",") { [weak self] in self?.model.showSettings() })
+        let checkItem = ClosureMenuItem(title: model.updates.isChecking ? "正在檢查更新…" : "檢查更新…", symbol: "arrow.triangle.2.circlepath") { [weak self] in
+            self?.model.updates.checkFromMenu()
+        }
+        checkItem.isEnabled = !model.updates.isChecking
+        menu.addItem(checkItem)
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: "結束 EasyCopyPaste", keyEquivalent: "q") { NSApp.terminate(nil) })
     }
@@ -82,4 +99,41 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         return menuItem
     }
+}
+
+/// 選單列圖示；有新版本時右上角加一個實心小圓點（template 圖，跟著系統深淺色，不閃爍）。
+@MainActor
+enum StatusIcon {
+    private static let symbolName = "camera.viewfinder"
+    private static var cache: [Bool: NSImage] = [:]
+
+    static func image(showingUpdateBadge badge: Bool) -> NSImage? {
+        if let cached = cache[badge] { return cached }
+        guard let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: "EasyCopyPaste") else { return nil }
+        guard badge else {
+            symbol.isTemplate = true
+            cache[badge] = symbol
+            return symbol
+        }
+        let size = symbol.size
+        let dotDiameter = max(5, size.height * 0.36)
+        let dot = NSRect(x: size.width - dotDiameter, y: size.height - dotDiameter, width: dotDiameter, height: dotDiameter)
+        let image = NSImage(size: size, flipped: false) { _ in
+            symbol.draw(in: NSRect(origin: .zero, size: size))
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "EasyCopyPaste（有新版本）"
+        cache[badge] = image
+        return image
+    }
+}
+
+private extension NSFont {
+    var bold: NSFont { NSFontManager.shared.convert(self, toHaveTrait: .boldFontMask) }
 }

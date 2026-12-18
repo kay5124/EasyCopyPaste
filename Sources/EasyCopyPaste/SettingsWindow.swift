@@ -18,7 +18,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 640),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
                               styleMask: [.titled, .closable, .fullSizeContentView],
                               backing: .buffered,
                               defer: false)
@@ -111,6 +111,8 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            SoftwareUpdateSection(updates: model.updates)
         }
         .formStyle(.grouped)
         .frame(minWidth: 500, minHeight: 600)
@@ -120,6 +122,138 @@ struct SettingsView: View {
 
     private var retentionRow: some View {
         RetentionRow(model: model)
+    }
+}
+
+private struct SoftwareUpdateSection: View {
+    @ObservedObject var updates: UpdateCenter
+
+    var body: some View {
+        Section {
+            LabeledContent("目前版本") {
+                Text(updates.version.displayString)
+                    .monospacedDigit()
+                    .textSelection(.enabled)
+            }
+
+            Toggle(isOn: Binding(get: { updates.autoCheckEnabled }, set: { updates.setAutoCheckEnabled($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("自動檢查更新（每 10 分鐘）")
+                    Text("只會向 GitHub 查詢最新版本號，不傳送任何個人資料或截圖。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack(spacing: 8) {
+                statusLabel
+                Spacer()
+                if updates.isChecking {
+                    ProgressView().controlSize(.small)
+                }
+                Button("立即檢查") { updates.checkNow() }
+                    .disabled(updates.isChecking)
+            }
+
+            if case .available(let release, let isSkipped) = updates.status {
+                UpdateAvailableCard(updates: updates, release: release, isSkipped: isSkipped)
+            }
+        } header: {
+            Text("軟體更新")
+        }
+    }
+
+    @ViewBuilder
+    private var statusLabel: some View {
+        switch updates.status {
+        case .checking:
+            Label("正在檢查…", systemImage: "arrow.triangle.2.circlepath")
+                .foregroundStyle(.secondary)
+        case .upToDate:
+            Label("已是最新版本 · \(lastCheckedText)", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.secondary)
+                .labelStyle(TintedIconLabelStyle(tint: .green))
+        case .available(let release, _):
+            Label("有新版本 \(release.version.displayString)", systemImage: "arrow.down.circle.fill")
+                .labelStyle(TintedIconLabelStyle(tint: Brand.accent))
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.secondary)
+                .labelStyle(TintedIconLabelStyle(tint: .orange))
+        case .idle:
+            Label(updates.lastCheckedAt == nil ? "尚未檢查" : lastCheckedText, systemImage: "clock")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var lastCheckedText: String {
+        guard let date = updates.lastCheckedAt else { return "尚未檢查" }
+        return "上次檢查 " + date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+    }
+}
+
+private struct UpdateAvailableCard: View {
+    @ObservedObject var updates: UpdateCenter
+    let release: UpdateRelease
+    let isSkipped: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("EasyCopyPaste \(release.version.displayString)")
+                    .font(.headline)
+                if isSkipped {
+                    Text("已略過")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let published = release.publishedAt {
+                    Text(published.formatted(date: .abbreviated, time: .omitted))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let summary = release.summary() {
+                Text(summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    updates.openDownloadPage(release)
+                } label: {
+                    Label("前往下載頁", systemImage: "arrow.up.right.square")
+                }
+                .buttonStyle(.borderedProminent)
+                if isSkipped {
+                    Button("取消略過") { updates.clearSkipped() }
+                } else {
+                    Button("略過此版本") { updates.skip(release) }
+                }
+                Spacer()
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.accent.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Brand.accent.opacity(0.25)))
+    }
+}
+
+private struct TintedIconLabelStyle: LabelStyle {
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.foregroundStyle(tint)
+            configuration.title
+        }
     }
 }
 

@@ -8,7 +8,8 @@
 
 <p align="center">
   <strong>Shoot a burst of screenshots, copy them all with one shortcut, paste straight into any chat.</strong><br>
-  A native macOS menu bar app. 100% local, no Accessibility permission, zero network requests.
+  A native macOS menu bar app. Screenshots and clipboard are handled 100% locally, with zero telemetry and no Accessibility permission.<br>
+  The only network request is the built-in update check (GitHub Releases, every 10 minutes, can be turned off in Settings), which looks up the latest version number.
 </p>
 
 <p align="center">
@@ -50,9 +51,10 @@ It never simulates key presses and never reads your clipboard history. It only *
 - **Select, copy, delete.** Multi-select with click, <kbd>⌘</kbd><kbd>A</kbd>, <kbd>⌘</kbd><kbd>C</kbd>, and <kbd>⌫</kbd>, plus a right-click menu and a confirmed "clear history". Deleting a record also deletes its PNG file.
 - **Automatic retention.** Keep the newest *N* captures (default 20, range 5 to 200). Older captures and their files are removed automatically, including when you lower the limit.
 - **Customizable global shortcuts** with conflict detection and per-shortcut or global reset to defaults.
+- **Update check (optional).** By default, the app asks GitHub Releases for the latest version number every 10 minutes (with ETag support, so unchanged results don't count against the rate limit). When a new version is out, the top of the menu shows "New version — Download…", and Settings shows the release notes with buttons to open the download page or skip that version. You can also check anytime from the menu. It only opens the release page in your browser; it never downloads or replaces the app by itself.
 
 <p align="center">
-  <img src="docs/images/settings.png" width="520" alt="Settings window with retention limit, global shortcuts, capture folder and permission status">
+  <img src="docs/images/settings.png" width="520" alt="Settings window with retention limit, global shortcuts, capture folder, permission status and software update">
 </p>
 
 ## Keyboard Shortcuts
@@ -111,8 +113,8 @@ A notarized build and a Homebrew Cask are planned.
 
 | Module | Responsibility | Tested by |
 | --- | --- | --- |
-| `EasyCopyPasteCore` | Pure, dependency-injected logic: `CaptureStore` (history, batch, retention, `index.json` persistence and self-healing), `PasteboardService` and `ClipboardActions` (clipboard contract), `HotKeyConfiguration` (defaults, conflicts, persistence), `WindowLocator` and `DisplayLocator` (target selection), `ScreenCaptureCommand` (`screencapture` arguments). | XCTest (`Tests/EasyCopyPasteCoreTests`), using temporary directories and in-memory fakes |
-| `EasyCopyPaste` | AppKit and SwiftUI shell: menu bar item, Carbon hotkeys, HUD, floating panel with multi-item `NSDraggingSource`, settings window, `screencapture` process runner, `os.Logger` diagnostics. | Build checks plus manual verification; `--render-previews` renders the UI off-screen |
+| `EasyCopyPasteCore` | Pure, dependency-injected logic: `CaptureStore` (history, batch, retention, `index.json` persistence and self-healing), `PasteboardService` and `ClipboardActions` (clipboard contract), `HotKeyConfiguration` (defaults, conflicts, persistence), `WindowLocator` and `DisplayLocator` (target selection), `ScreenCaptureCommand` (`screencapture` arguments), `SemanticVersion` and `UpdateChecker` (version comparison, GitHub Releases lookup with ETag caching, skip and notification rules, download URL allowlist). | XCTest (`Tests/EasyCopyPasteCoreTests`), using temporary directories and in-memory fakes |
+| `EasyCopyPaste` | AppKit and SwiftUI shell: menu bar item, Carbon hotkeys, HUD, floating panel with multi-item `NSDraggingSource`, settings window, update check scheduling and prompts, `screencapture` process runner, `os.Logger` diagnostics. | Build checks plus manual verification; `--render-previews` renders the UI off-screen |
 
 Data lives in `~/Library/Application Support/EasyCopyPaste/` (`captures/*.png` and `index.json`). Settings live in `UserDefaults`.
 

@@ -1,4 +1,5 @@
 import AppKit
+import EasyCopyPasteCore
 import SwiftUI
 
 /// 開發驗收用：`EasyCopyPaste --render-previews <dir>` 不顯示任何視窗、不註冊快捷鍵，
@@ -42,11 +43,29 @@ enum DevPreviewRenderer {
                 await render(LibraryView(model: model), size: NSSize(width: 400, height: 560), appearance: appearance,
                              to: directory.appendingPathComponent("panel-selection-\(suffix).png"))
                 model.selection = []
-                await render(SettingsView(model: model), size: NSSize(width: 520, height: 720), appearance: appearance,
+                model.updates.showPreviewState(.upToDate, lastCheckedAt: Date().addingTimeInterval(-180))
+                await render(SettingsView(model: model), size: settingsSize, appearance: appearance,
                              to: directory.appendingPathComponent("settings-\(suffix).png"))
+                model.updates.showPreviewState(.available(sampleRelease(after: model.updates.version.version), isSkipped: false),
+                                               lastCheckedAt: Date().addingTimeInterval(-60))
+                await render(SettingsView(model: model), size: settingsWithUpdateSize, appearance: appearance,
+                             to: directory.appendingPathComponent("settings-update-\(suffix).png"))
             }
             exit(0)
         }
+    }
+
+    /// 設定頁整頁攤開（含軟體更新區塊）才看得出有沒有裁切；有新版時多一張卡片，要更高。
+    private static let settingsSize = NSSize(width: 520, height: 870)
+    private static let settingsWithUpdateSize = NSSize(width: 520, height: 1020)
+
+    private static func sampleRelease(after current: SemanticVersion) -> UpdateRelease {
+        let next = SemanticVersion(major: current.major, minor: current.minor + 1)
+        return UpdateRelease(version: next,
+                             tagName: next.displayString,
+                             body: "## 新功能\n- 自動檢查更新，有新版本時在選單列提示\n- 設定頁新增「軟體更新」區塊",
+                             htmlURL: UpdateSource.releasesPage.absoluteString,
+                             publishedAt: Date())
     }
 
     /// 面板用真正的 `FloatingPanel`（含標題列、安全區域）渲染整個視窗框，才抓得到按鈕跑出背景外之類的問題。

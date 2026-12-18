@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Automatic update check: on by default, checks GitHub Releases once at launch and then every 10 minutes; can be turned off in Settings, which stops the timer immediately. Uses `ETag` / `If-None-Match`, so a `304 Not Modified` reuses the cached result and doesn't count against GitHub's rate limit. Drafts and prereleases are ignored.
+- "Check for Updates…" in the menu bar, and a "Software Update" section in Settings showing the current version, last check time or status, a "Check Now" button, and a new-version card with release notes, "Open Download Page", and "Skip This Version".
+- When a new version is available, the top of the menu bar menu shows "New version vX.Y.Z — Download…" and the menu bar icon gets a small dot. A background check shows the HUD at most once per version per launch, and stays quiet for skipped versions; a newer release clears the skip automatically.
+- The download page only opens for `https://github.com/kay5124/EasyCopyPaste/...` URLs; anything else falls back to the Releases page.
+- `SemanticVersion` (numeric comparison, so `1.10.0 > 1.2.0`) and `UpdateChecker` in `EasyCopyPasteCore`, with XCTest coverage.
+
+### Changed
+
+- Privacy wording in README, SECURITY, and CONTRIBUTING: screenshots and clipboard stay 100% local with zero telemetry; the optional update check is the only network request.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added

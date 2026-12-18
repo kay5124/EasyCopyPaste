@@ -8,7 +8,8 @@
 
 <p align="center">
   <strong>連拍幾張截圖，一個快捷鍵全部複製，直接貼進聊天視窗。</strong><br>
-  原生 macOS 選單列 App。100% 本機運作、不需要輔助使用權限、零網路請求。
+  原生 macOS 選單列 App。截圖與剪貼簿 100% 本機處理、零遙測、不需要輔助使用權限；<br>
+  僅內建的自動檢查更新（每 10 分鐘查一次 GitHub Releases，可在設定中關閉）會對外查詢版本號。
 </p>
 
 <p align="center">
@@ -47,9 +48,10 @@
 - **勾選、複製、刪除。** 點擊勾選，並支援 <kbd>⌘</kbd><kbd>A</kbd>、<kbd>⌘</kbd><kbd>C</kbd>、<kbd>⌫</kbd>、右鍵選單，以及需要確認的「清空歷史」。刪除紀錄會一併刪除 PNG 檔。
 - **自動上限淘汰。** 只保留最新 *N* 張（預設 20 張，可設 5～200）。超過時自動刪除最舊的截圖與檔案；調低上限時也會立即生效。
 - **自訂全域快捷鍵。** 具衝突檢查，可單項或全部恢復預設。
+- **自動檢查更新（可關閉）。** 預設每 10 分鐘向 GitHub Releases 查一次最新版本號（支援 ETag，沒有變動時不扣查詢額度）。有新版本時，選單列最上方會出現「有新版本 — 前往下載…」，設定頁可看更新摘要、前往下載頁或略過這個版本；也能隨時從選單列「檢查更新…」手動檢查。只開啟瀏覽器到 Release 頁，不會自動下載或覆蓋 App。
 
 <p align="center">
-  <img src="docs/images/settings.png" width="520" alt="設定視窗：保存張數、全域快捷鍵、截圖資料夾與權限狀態">
+  <img src="docs/images/settings.png" width="520" alt="設定視窗：保存張數、全域快捷鍵、截圖資料夾、權限狀態與軟體更新">
 </p>
 
 ## 快捷鍵
@@ -108,8 +110,8 @@ xattr -dr com.apple.quarantine /Applications/EasyCopyPaste.app
 
 | 模組 | 職責 | 測試方式 |
 | --- | --- | --- |
-| `EasyCopyPasteCore` | 可注入相依的純邏輯：`CaptureStore`（歷史、批次、上限淘汰、`index.json` 持久化與自我修復）、`PasteboardService` 與 `ClipboardActions`（剪貼簿寫入規則）、`HotKeyConfiguration`（預設值、衝突、持久化）、`WindowLocator` 與 `DisplayLocator`（擷取目標選擇）、`ScreenCaptureCommand`（`screencapture` 參數）。 | XCTest（`Tests/EasyCopyPasteCoreTests`），使用暫存資料夾與記憶體假物件 |
-| `EasyCopyPaste` | AppKit 與 SwiftUI 介面層：選單列、Carbon 快捷鍵、HUD、支援多檔 `NSDraggingSource` 的浮動面板、設定視窗、`screencapture` 程序執行、`os.Logger` 診斷日誌。 | 編譯檢查加人工驗證；`--render-previews` 可離屏渲染介面 |
+| `EasyCopyPasteCore` | 可注入相依的純邏輯：`CaptureStore`（歷史、批次、上限淘汰、`index.json` 持久化與自我修復）、`PasteboardService` 與 `ClipboardActions`（剪貼簿寫入規則）、`HotKeyConfiguration`（預設值、衝突、持久化）、`WindowLocator` 與 `DisplayLocator`（擷取目標選擇）、`ScreenCaptureCommand`（`screencapture` 參數）、`SemanticVersion` 與 `UpdateChecker`（版本比對、GitHub Releases 查詢與 ETag 快取、略過與提醒規則、下載網址白名單）。 | XCTest（`Tests/EasyCopyPasteCoreTests`），使用暫存資料夾與記憶體假物件 |
+| `EasyCopyPaste` | AppKit 與 SwiftUI 介面層：選單列、Carbon 快捷鍵、HUD、支援多檔 `NSDraggingSource` 的浮動面板、設定視窗、更新檢查排程與提示、`screencapture` 程序執行、`os.Logger` 診斷日誌。 | 編譯檢查加人工驗證；`--render-previews` 可離屏渲染介面 |
 
 資料存放在 `~/Library/Application Support/EasyCopyPaste/`（`captures/*.png` 與 `index.json`），設定存在 `UserDefaults`。
 
