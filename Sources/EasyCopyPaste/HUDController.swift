@@ -1,4 +1,5 @@
 import AppKit
+import EasyCopyPasteCore
 import SwiftUI
 
 enum HUDStyle {
@@ -24,69 +25,109 @@ enum HUDStyle {
 }
 
 /// 不搶焦點的輕量提示：無邊框、不接收滑鼠、不成為 key window。
+/// 每次顯示都建立新 `NSPanel` 並移除 `.stationary`，避免長期複用的視窗在全螢幕空間切換或重建後被 WindowServer 鎖在非作用中空間。
 @MainActor
 final class HUDController {
-    private let panel: NSPanel
+    private var panel: NSPanel?
+    private var gate = HUDPresentationGate()
     private var hideWorkItem: DispatchWorkItem?
     private static let visibleDuration: TimeInterval = 1.8
 
-    init() {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 64),
-                        styleMask: [.borderless, .nonactivatingPanel],
-                        backing: .buffered,
-                        defer: true)
-        panel.isFloatingPanel = true
-        panel.level = .statusBar
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-    }
+    init() {}
 
     func show(_ message: String, style: HUDStyle = .success, detail: String? = nil, thumbnail: NSImage? = nil) {
+        hideWorkItem?.cancel()
+        hideWorkItem = nil
+        if let existing = panel {
+            dismiss(existing)
+            panel = nil
+        }
+
+        let token = gate.beginShow()
         let hosting = NSHostingView(rootView: HUDView(message: message, detail: detail, style: style, thumbnail: thumbnail))
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize
-        panel.contentView = hosting
-        panel.setContentSize(size)
-        position(size: size)
 
-        hideWorkItem?.cancel()
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
+        let nextPanel = makePanel(size: size, contentView: hosting)
+        position(nextPanel, size: size)
+        panel = nextPanel
+
+        nextPanel.alphaValue = 0
+        nextPanel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.15
-            panel.animator().alphaValue = 1
+            nextPanel.animator().alphaValue = 1
         }
-        let work = DispatchWorkItem { [weak self] in self?.fadeOut() }
+        AppLog.hud.notice("顯示 HUD #\(nextPanel.windowNumber) activeSpace=\(nextPanel.isOnActiveSpace) frame=(\(Int(nextPanel.frame.origin.x)),\(Int(nextPanel.frame.origin.y)),\(Int(nextPanel.frame.width)),\(Int(nextPanel.frame.height))) thumb=\(thumbnail != nil)")
+
+        let work = DispatchWorkItem { [weak self, weak nextPanel] in
+            guard let self, let nextPanel else { return }
+            self.fadeOut(token: token, target: nextPanel)
+        }
         hideWorkItem = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.visibleDuration, execute: work)
     }
 
     func hideImmediately() {
         hideWorkItem?.cancel()
-        panel.orderOut(nil)
+        hideWorkItem = nil
+        gate.hideImmediately()
+        if let existing = panel {
+            dismiss(existing)
+            panel = nil
+        }
     }
 
-    private func fadeOut() {
+    private func fadeOut(token: UInt64, target: NSPanel) {
+        guard gate.shouldStartFadeOut(for: token) else { return }
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.25
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
+            target.animator().alphaValue = 0
+        }, completionHandler: { [weak self, weak target] in
             MainActor.assumeIsolated {
-                self?.panel.orderOut(nil)
+                guard let self, let target, self.gate.completeFadeOut(for: token) else { return }
+                self.dismiss(target)
+                if self.panel === target {
+                    self.panel = nil
+                }
             }
         })
     }
 
-    private func position(size: NSSize) {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return }
-        let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 28)
-        panel.setFrameOrigin(origin)
+    private func makePanel(size: NSSize, contentView: NSView) -> NSPanel {
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+                            styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered,
+                            defer: false)
+        panel.isFloatingPanel = true
+        panel.isReleasedWhenClosed = false
+        panel.level = .popUpMenu
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.contentView = contentView
+        panel.setContentSize(size)
+        return panel
+    }
+
+    private func dismiss(_ target: NSPanel) {
+        target.orderOut(nil)
+        target.close()
+    }
+
+    private func position(_ target: NSPanel, size: NSSize) {
+        let screens = NSScreen.screens.map { HUDScreenMetrics(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        guard let origin = HUDPlacement.origin(
+            for: size,
+            mouse: NSEvent.mouseLocation,
+            screens: screens,
+            fallbackVisibleFrame: NSScreen.main?.visibleFrame
+        ) else { return }
+        target.setFrameOrigin(origin)
     }
 }
 
