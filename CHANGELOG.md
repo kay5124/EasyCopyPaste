@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+### 修正
+
+- 修正截圖完成後「已截圖並複製」HUD 與縮圖預覽在原生全螢幕空間（Obsidian、Chrome、T3 Code 等）中不顯示的問題：改為每次顯示建立新提示視窗並移除 `.stationary`、提高視窗層級至 `.popUpMenu`，不再被系統鎖在非作用中空間。
+- 修正連續快速截圖時，前一次 HUD 淡出動畫完成回呼誤關新提示的競態條件，並補齊世代控制與多螢幕定位單元測試。
+- 修正 `scripts/install-app.sh` 在 macOS 內建 bash 下的變數展開錯誤，以及發版流程自動從 `CHANGELOG.md` 帶入該版本更新內容（缺少說明時阻擋發版）。
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
@@ -41,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `scripts/build-app.sh` to build a signed `.app` bundle (Apple Development certificate when available, ad-hoc otherwise), and `scripts/install-app.sh` to install it to `/Applications` and register it with Spotlight.
 - XCTest suite for `EasyCopyPasteCore`, GitHub Actions CI, and a tag-triggered release workflow.
 
-[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kay5124/EasyCopyPaste/releases/tag/v1.0.0

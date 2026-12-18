@@ -46,4 +46,4 @@ fi
 
 echo "==> 開啟 $APP_NAME"
 open "$TARGET_APP"
-echo "完成：可用 Spotlight（⌘Space）搜尋「$APP_NAME」開啟"
+echo "完成：可用 Spotlight（⌘Space）搜尋「${APP_NAME}」開啟"
