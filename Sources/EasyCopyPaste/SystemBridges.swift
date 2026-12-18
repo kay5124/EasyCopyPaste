@@ -46,6 +46,24 @@ struct CGWindowListProvider: WindowListProviding {
     }
 }
 
+enum CursorLocation {
+    /// 全域座標、左上為原點（與 `CGDisplayBounds` 相同），不同於 `NSEvent.mouseLocation` 的左下原點。
+    static var current: CGPoint {
+        CGEvent(source: nil)?.location ?? .zero
+    }
+}
+
+enum ActiveDisplays {
+    /// 依 `CGGetActiveDisplayList` 順序（主螢幕在前）回傳各螢幕範圍。
+    static func bounds() -> [CGRect] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
+        return ids.prefix(Int(count)).map(CGDisplayBounds)
+    }
+}
+
 enum ScreenRecordingPermission {
     static var isGranted: Bool {
         CGPreflightScreenCaptureAccess()

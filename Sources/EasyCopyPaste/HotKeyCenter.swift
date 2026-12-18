@@ -25,6 +25,7 @@ final class HotKeyCenter {
             var ref: EventHotKeyRef?
             let hotKeyID = EventHotKeyID(signature: Self.signature, id: UInt32(index + 1))
             let status = RegisterEventHotKey(combo.keyCode, combo.modifiers.carbonFlags, hotKeyID, GetApplicationEventTarget(), 0, &ref)
+            AppLog.hotKey.notice("註冊 \(action.rawValue, privacy: .public) \(combo.displayString, privacy: .public) → \(status)")
             if status == noErr, let ref {
                 registered[action] = ref
             } else if status == eventHotKeyExistsErr {
@@ -43,14 +44,30 @@ final class HotKeyCenter {
         registered.removeAll()
     }
 
-    private func handle(hotKeyID: UInt32) {
+    private func handle(hotKeyID: UInt32, pressed: Bool) {
         let index = Int(hotKeyID) - 1
         guard HotKeyAction.allCases.indices.contains(index) else { return }
-        onAction?(HotKeyAction.allCases[index])
+        let action = HotKeyAction.allCases[index]
+        guard pressed else {
+            pressGate.release(id: hotKeyID)
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
+        guard pressGate.shouldFire(id: hotKeyID, at: Date()) else {
+            AppLog.hotKey.notice("忽略重複按下 \(action.rawValue, privacy: .public)（前景：\(front, privacy: .public)）")
+            return
+        }
+        AppLog.hotKey.notice("收到快捷鍵 \(action.rawValue, privacy: .public)（前景：\(front, privacy: .public)）")
+        onAction?(action)
     }
 
+    private var pressGate = HotKeyPressGate()
+
     private func installHandler() {
-        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var eventTypes = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
+        ]
         let context = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             guard let event, let userData else { return OSStatus(eventNotHandledErr) }
@@ -67,11 +84,12 @@ final class HotKeyCenter {
             guard status == noErr, hotKeyID.signature == HotKeyCenter.signature else { return OSStatus(eventNotHandledErr) }
             let center = Unmanaged<HotKeyCenter>.fromOpaque(userData).takeUnretainedValue()
             let id = hotKeyID.id
+            let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             MainActor.assumeIsolated {
-                center.handle(hotKeyID: id)
+                center.handle(hotKeyID: id, pressed: pressed)
             }
             return noErr
-        }, 1, &eventType, context, &handlerRef)
+        }, eventTypes.count, &eventTypes, context, &handlerRef)
     }
 }
 

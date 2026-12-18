@@ -67,9 +67,15 @@ struct SettingsView: View {
             } header: {
                 Text("全域快捷鍵")
             } footer: {
-                Text("點按鈕後直接按下新組合；Esc 取消、⌫ 停用。只寫入剪貼簿，不會模擬 ⌘V，也不需要輔助使用權限。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("點按鈕後直接按下新組合；Esc 取消、⌫ 停用。只寫入剪貼簿，不會模擬 ⌘V，也不需要輔助使用權限。")
+                    if model.hotKeys.bindings.values.contains(where: \.mayBeBlockedBySystem) {
+                        Text("提醒：只用 ⌥／⌥⇧ 的組合，macOS 15 起可能被系統攔下；若按了沒反應，改成加上 ⌃ 或 ⌘ 的組合。")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Section("截圖資料夾") {

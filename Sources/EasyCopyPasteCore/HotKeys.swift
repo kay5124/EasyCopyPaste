@@ -69,6 +69,12 @@ public struct KeyCombo: Codable, Hashable, Sendable {
     public var displayString: String {
         modifiers.symbols + KeyCodeNames.name(for: keyCode)
     }
+
+    /// macOS 15 起系統可能攔下只用 ⌥ 或 ⌥⇧ 的全域快捷鍵（防鍵盤側錄），
+    /// https://developer.apple.com/forums/thread/763878
+    public var mayBeBlockedBySystem: Bool {
+        modifiers.isSubset(of: [.option, .shift]) && modifiers.contains(.option)
+    }
 }
 
 /// macOS 虛擬鍵碼（HIToolbox `kVK_*`）對照顯示文字。

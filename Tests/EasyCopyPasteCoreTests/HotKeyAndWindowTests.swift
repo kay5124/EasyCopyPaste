@@ -133,7 +133,9 @@ final class WindowLocatorTests: XCTestCase {
 
     func testScreenCaptureArguments() {
         let output = URL(fileURLWithPath: "/tmp/out.png")
-        XCTAssertEqual(ScreenCaptureCommand.arguments(for: .fullScreen, output: output), ["-x", "-t", "png", "-m", "/tmp/out.png"])
+        XCTAssertEqual(ScreenCaptureCommand.arguments(for: .fullScreen(displayBounds: nil), output: output), ["-x", "-t", "png", "-m", "/tmp/out.png"])
+        XCTAssertEqual(ScreenCaptureCommand.arguments(for: .fullScreen(displayBounds: CGRect(x: -1920, y: 0, width: 1920, height: 1080)), output: output),
+                       ["-x", "-t", "png", "-R-1920,0,1920,1080", "/tmp/out.png"])
         XCTAssertEqual(ScreenCaptureCommand.arguments(for: .window(id: 42), output: output), ["-x", "-t", "png", "-o", "-l", "42", "/tmp/out.png"])
         XCTAssertEqual(ScreenCaptureCommand.arguments(for: .region, output: output), ["-i", "-x", "-t", "png", "/tmp/out.png"])
     }

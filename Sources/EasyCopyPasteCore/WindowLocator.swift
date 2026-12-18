@@ -70,7 +70,8 @@ public struct WindowLocator {
 }
 
 public enum CaptureMode: Equatable {
-    case fullScreen
+    /// `displayBounds` 為要截的那顆螢幕（全域座標）；`nil` 時只截主螢幕。
+    case fullScreen(displayBounds: CGRect?)
     case window(id: UInt32)
     case region
 
@@ -83,14 +84,18 @@ public enum CaptureMode: Equatable {
     }
 }
 
-/// `/usr/sbin/screencapture` 參數：`-x` 靜音、`-o` 視窗不含陰影、`-l` 指定視窗 ID、`-i` 互動框選。
+/// `/usr/sbin/screencapture` 參數：`-x` 靜音、`-R` 指定螢幕範圍（輸出仍是 Retina 原生解析度）、`-o` 視窗不含陰影、`-l` 指定視窗 ID、`-i` 互動框選。
 public enum ScreenCaptureCommand {
     public static let executable = URL(fileURLWithPath: "/usr/sbin/screencapture")
 
     public static func arguments(for mode: CaptureMode, output: URL) -> [String] {
         let common = ["-x", "-t", "png"]
         switch mode {
-        case .fullScreen:
+        case .fullScreen(let bounds?):
+            let rect = bounds.integral
+            let region = "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))"
+            return common + ["-R\(region)", output.path]
+        case .fullScreen(nil):
             return common + ["-m", output.path]
         case .window(let id):
             return common + ["-o", "-l", String(id), output.path]

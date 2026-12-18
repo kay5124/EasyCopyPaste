@@ -192,7 +192,12 @@ final class AppModel: ObservableObject {
     }
 
     func capture(_ kind: CaptureKind, delay: TimeInterval = 0) {
-        guard !isCapturing else { return }
+        guard !isCapturing else {
+            AppLog.capture.notice("略過 \(String(describing: kind), privacy: .public)：上一張截圖還在進行")
+            hud.show("上一張截圖還沒完成", style: .info, detail: "框選中可按 Esc 取消")
+            return
+        }
+        AppLog.capture.notice("開始截圖 \(String(describing: kind), privacy: .public)")
         isCapturing = true
         Task { [weak self] in
             if delay > 0 {
@@ -206,6 +211,7 @@ final class AppModel: ObservableObject {
     private func performCapture(_ kind: CaptureKind) async {
         refreshPermission()
         guard permissionGranted else {
+            AppLog.capture.notice("未取得螢幕錄製權限，取消截圖")
             ScreenRecordingPermission.request()
             hud.show("需要「螢幕錄製」權限才能截圖", style: .warning, detail: "已開啟縮圖面板，按「開啟系統設定」授權")
             showPanel()
@@ -215,7 +221,7 @@ final class AppModel: ObservableObject {
         let mode: CaptureMode
         switch kind {
         case .fullScreen:
-            mode = .fullScreen
+            mode = .fullScreen(displayBounds: DisplayLocator.bounds(containing: CursorLocation.current, displays: ActiveDisplays.bounds()))
         case .region:
             mode = .region
         case .window:
@@ -245,7 +251,9 @@ final class AppModel: ObservableObject {
             return
         }
         let pending = store.makePendingCapture(source: mode.source)
-        let status = await ScreenCaptureRunner.run(arguments: ScreenCaptureCommand.arguments(for: mode, output: pending.fileURL))
+        let arguments = ScreenCaptureCommand.arguments(for: mode, output: pending.fileURL)
+        let status = await ScreenCaptureRunner.run(arguments: arguments)
+        AppLog.capture.notice("screencapture \(arguments.dropLast().joined(separator: " "), privacy: .public) → \(status)")
 
         if shouldHidePanel {
             panelController.show()
