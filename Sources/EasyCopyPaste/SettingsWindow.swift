@@ -69,8 +69,8 @@ struct SettingsView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("點按鈕後直接按下新組合；Esc 取消、⌫ 停用。只寫入剪貼簿，不會模擬 ⌘V，也不需要輔助使用權限。")
-                    if model.hotKeys.bindings.values.contains(where: \.mayBeBlockedBySystem) {
-                        Text("提醒：只用 ⌥／⌥⇧ 的組合，macOS 15 起可能被系統攔下；若按了沒反應，改成加上 ⌃ 或 ⌘ 的組合。")
+                    if model.hotKeyFailures.keys.contains(where: { model.hotKeys.combo(for: $0)?.mayBeBlockedBySystem == true }) {
+                        Text("只用 ⌥／⌥⇧ 的組合在部分 macOS 版本會被系統拒絕註冊；請改成加上 ⌃ 或 ⌘ 的組合。")
                             .foregroundStyle(.orange)
                     }
                 }
@@ -80,7 +80,7 @@ struct SettingsView: View {
 
             Section("截圖資料夾") {
                 HStack {
-                    Text(model.store.capturesDirectory.path)
+                    Text((model.store.capturesDirectory.path as NSString).abbreviatingWithTildeInPath)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
                         .lineLimit(2)

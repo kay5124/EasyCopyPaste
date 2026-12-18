@@ -130,7 +130,7 @@ private struct HUDView: View {
 }
 
 enum Brand {
-    static let accent = Color(red: 0.918, green: 0.345, blue: 0.047)
+    static let accent = Color(red: 0.278, green: 0.384, blue: 0.976)
 }
 
 struct VisualEffectBackground: NSViewRepresentable {

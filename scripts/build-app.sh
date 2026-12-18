@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 建置 dist/EasyCopyPaste.app：release 編譯 → 組 bundle → SVG 轉 AppIcon.icns → Info.plist → 簽名 → 驗證結構。
+# 建置 dist/EasyCopyPaste.app：release 編譯 → 組 bundle → assets/icon.png 轉 AppIcon.icns（檢查角落透明）→ Info.plist → 簽名 → 驗證結構。
 # 簽名：SIGN_IDENTITY 未指定時自動用鑰匙圈裡第一個「Apple Development」憑證；找不到才退回 ad-hoc。
 # ad-hoc 簽名每次打包都不同，macOS 會把「螢幕錄製」授權當成另一個 App，需重新授權。
 set -euo pipefail
@@ -14,7 +14,7 @@ BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)
 MIN_MACOS="14.0"
 DIST_DIR="$ROOT/dist"
 APP_DIR="$DIST_DIR/$APP_NAME.app"
-ICON_SVG="$ROOT/assets/icon.svg"
+ICON_PNG="$ROOT/assets/icon.png"
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -29,21 +29,18 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BIN_DIR/$APP_NAME" "$APP_DIR/Contents/MacOS/$APP_NAME"
 chmod 755 "$APP_DIR/Contents/MacOS/$APP_NAME"
 
-echo "==> 由 assets/icon.svg 產生 AppIcon.icns"
+echo "==> 由 assets/icon.png 產生 AppIcon.icns"
+[ -s "$ICON_PNG" ] || { echo "找不到圖示來源 $ICON_PNG" >&2; exit 1; }
+[ "$(sips -g pixelWidth -g pixelHeight "$ICON_PNG" | awk '/pixel/ {print $2}' | sort -u)" = "1024" ] \
+    || { echo "$ICON_PNG 必須是 1024×1024" >&2; exit 1; }
 ICONSET="$WORK_DIR/AppIcon.iconset"
-BASE_PNG="$WORK_DIR/$(basename "$ICON_SVG").png"
-# qlmanage 走 WebKit，SVG 文字的 dy 位移才正確；NSImage 的 SVG 渲染會忽略 dy，只當後備。
 mkdir -p "$ICONSET"
-if qlmanage -t -s 1024 -o "$WORK_DIR" "$ICON_SVG" >/dev/null 2>&1 && [ -s "$BASE_PNG" ]; then
-    for spec in 16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:icon_128x128 \
-        256:icon_128x128@2x 256:icon_256x256 512:icon_256x256@2x 512:icon_512x512 1024:icon_512x512@2x; do
-        sips -z "${spec%%:*}" "${spec%%:*}" "$BASE_PNG" --out "$ICONSET/${spec#*:}.png" >/dev/null
-    done
-else
-    echo "    qlmanage 轉檔失敗，改用 NSImage 後備方案"
-    xcrun swiftc -O "$ROOT/scripts/render-icon.swift" -o "$WORK_DIR/render-icon"
-    "$WORK_DIR/render-icon" "$ICON_SVG" "$ICONSET"
-fi
+for spec in 16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:icon_128x128 \
+    256:icon_128x128@2x 256:icon_256x256 512:icon_256x256@2x 512:icon_512x512 1024:icon_512x512@2x; do
+    sips -z "${spec%%:*}" "${spec%%:*}" "$ICON_PNG" --out "$ICONSET/${spec#*:}.png" >/dev/null
+done
+xcrun swiftc -O "$ROOT/scripts/check-icon.swift" -o "$WORK_DIR/check-icon"
+"$WORK_DIR/check-icon" "$ICON_PNG" "$ICONSET"/*.png || { echo "圖示角落必須透明（alpha=0），否則 Dock 會出現方框" >&2; exit 1; }
 iconutil -c icns "$ICONSET" -o "$APP_DIR/Contents/Resources/AppIcon.icns"
 
 echo "==> 寫入 Info.plist"
@@ -115,4 +112,5 @@ codesign --verify --strict --verbose=1 "$APP_DIR" || fail "簽名驗證失敗"
 echo "完成：$APP_DIR"
 echo "    架構：$(lipo -archs "$APP_DIR/Contents/MacOS/$APP_NAME")"
 echo "    版本：$VERSION ($BUILD_NUMBER)  Bundle ID：$BUNDLE_ID"
-echo "    簽名：$(codesign -dr - "$APP_DIR" 2>&1 | sed -n 's/^designated => //p')"
+REQUIREMENT="$(codesign -dr - "$APP_DIR" 2>&1 | sed -n 's/^designated => //p')"
+echo "    簽名：${REQUIREMENT:-ad-hoc（每次打包都不同，需重新授權螢幕錄製）}"

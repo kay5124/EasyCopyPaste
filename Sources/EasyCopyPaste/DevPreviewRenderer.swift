@@ -3,6 +3,18 @@ import SwiftUI
 
 /// 開發驗收用：`EasyCopyPaste --render-previews <dir>` 不顯示任何視窗、不註冊快捷鍵，
 /// 只把面板與設定頁以深淺色離屏渲染成 PNG 後結束。
+private struct OpaquePanelBackgroundKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 離屏渲染時毛玻璃後面沒有內容可透，改用不透明的視窗底色，預覽才接近實機觀感。
+    var usesOpaquePanelBackground: Bool {
+        get { self[OpaquePanelBackgroundKey.self] }
+        set { self[OpaquePanelBackgroundKey.self] = newValue }
+    }
+}
+
 @MainActor
 enum DevPreviewRenderer {
     static let flag = "--render-previews"
@@ -49,7 +61,7 @@ enum DevPreviewRenderer {
             window.backgroundColor = appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.95, alpha: 1)
         }
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view.environment(\.usesOpaquePanelBackground, true))
         window.contentView = hosting
         window.setContentSize(size)
         hosting.layoutSubtreeIfNeeded()

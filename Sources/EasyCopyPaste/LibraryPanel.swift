@@ -160,6 +160,16 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
 struct LibraryView: View {
     @ObservedObject var model: AppModel
     @State private var confirmingClear = false
+    @Environment(\.usesOpaquePanelBackground) private var usesOpaquePanelBackground
+
+    @ViewBuilder
+    private var panelBackground: some View {
+        if usesOpaquePanelBackground {
+            Color(nsColor: .windowBackgroundColor)
+        } else {
+            VisualEffectBackground(material: .popover)
+        }
+    }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 12)]
 
@@ -186,7 +196,7 @@ struct LibraryView: View {
             Divider().opacity(0.5)
             footer
         }
-        .background(VisualEffectBackground(material: .popover).ignoresSafeArea())
+        .background(panelBackground.ignoresSafeArea())
         .ignoresSafeArea(.container, edges: .top)
         .tint(Brand.accent)
         .onChange(of: model.tab) {
@@ -197,8 +207,10 @@ struct LibraryView: View {
     private var header: some View {
         VStack(spacing: 10) {
             HStack {
-                Image(systemName: "photo.stack")
-                    .foregroundStyle(Brand.accent)
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 22, height: 22)
+                    .accessibilityHidden(true)
                 Text("EasyCopyPaste")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
@@ -225,12 +237,10 @@ struct LibraryView: View {
                 .help("關閉（Esc）")
                 .accessibilityLabel("關閉縮圖面板")
             }
-            Picker("", selection: $model.tab) {
-                Text("本次批次（\(model.pendingIDs.count)）").tag(LibraryTab.batch)
-                Text("全部歷史（\(model.records.count)）").tag(LibraryTab.history)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            TabSwitcher(selection: $model.tab, items: [
+                (.batch, "本次批次", model.pendingIDs.count),
+                (.history, "全部歷史", model.records.count),
+            ])
         }
         .padding(.horizontal, 14)
         .padding(.top, 14)
@@ -331,6 +341,52 @@ struct LibraryView: View {
     private func shortcutHelp(_ action: HotKeyAction, fallback: String) -> String {
         guard let combo = model.hotKeys.combo(for: action) else { return fallback }
         return "\(fallback)（\(combo.displayString)）"
+    }
+}
+
+/// 浮動面板多半不是 key window，系統分段控制項會以「非作用中」樣式繪製、看不出選了哪頁；改用自繪膠囊切換。
+private struct TabSwitcher: View {
+    @Binding var selection: LibraryTab
+    let items: [(tab: LibraryTab, title: String, count: Int)]
+    @Namespace private var highlight
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.tab) { item in
+                let isSelected = selection == item.tab
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) { selection = item.tab }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(item.title)
+                            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        Text("\(item.count)")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(isSelected ? Brand.accent : Color.primary.opacity(0.1)))
+                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
+                    }
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.9))
+                                .shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5)
+                                .matchedGeometryEffect(id: "tab", in: highlight)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
     }
 }
 
