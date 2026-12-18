@@ -18,14 +18,15 @@ macOS 選單列截圖與快速貼上工具：截圖自動進「本次批次」�
 ## 建置
 
 ```bash
-swift build          # 編譯
-swift test           # 單元測試（EasyCopyPasteCore）
-bash scripts/build-app.sh   # 產出 dist/EasyCopyPaste.app（ad-hoc 簽名）
+swift build                    # 編譯
+swift test                     # 單元測試（EasyCopyPasteCore）
+bash scripts/build-app.sh      # 產出 dist/EasyCopyPaste.app
+bash scripts/install-app.sh    # 打包＋安裝到 /Applications 並開啟（Spotlight 搜得到）
 ```
 
 需求：macOS 14 以上、Xcode（含 Swift 5.10+ 工具鏈）。
 
-第一次截圖時系統會要求「螢幕錄製」權限；ad-hoc 簽名每次重新打包後簽章會變，macOS 可能要求重新授權。
+簽名：自動使用鑰匙圈裡的「Apple Development」憑證（可用 `SIGN_IDENTITY` 指定），簽名身分固定，重新打包後「螢幕錄製」授權不會失效；找不到憑證才退回 ad-hoc，那樣每次打包都要重新授權。`install-app.sh` 偵測到簽名身分改變時，會清掉本 App 的舊授權，開啟後重新授權一次即可。
 
 ## 資料位置
 

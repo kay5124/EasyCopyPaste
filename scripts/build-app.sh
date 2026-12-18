@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# 建置 dist/EasyCopyPaste.app：release 編譯 → 組 bundle → SVG 轉 AppIcon.icns → Info.plist → ad-hoc 簽名 → 驗證結構。
+# 建置 dist/EasyCopyPaste.app：release 編譯 → 組 bundle → SVG 轉 AppIcon.icns → Info.plist → 簽名 → 驗證結構。
+# 簽名：SIGN_IDENTITY 未指定時自動用鑰匙圈裡第一個「Apple Development」憑證；找不到才退回 ad-hoc。
+# ad-hoc 簽名每次打包都不同，macOS 會把「螢幕錄製」授權當成另一個 App，需重新授權。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,8 +91,17 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 PLIST
 printf 'APPL????' > "$APP_DIR/Contents/PkgInfo"
 
-echo "==> ad-hoc 簽名"
-codesign --force --sign - --identifier "$BUNDLE_ID" --timestamp=none "$APP_DIR"
+if [ -z "${SIGN_IDENTITY:-}" ]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)"
+fi
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    echo "==> ad-hoc 簽名（找不到 Apple Development 憑證；每次重新打包都要重新授權螢幕錄製）"
+else
+    echo "==> 以固定憑證簽名：$SIGN_IDENTITY"
+fi
+codesign --force --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" --timestamp=none "$APP_DIR"
 
 echo "==> 驗證 bundle"
 fail() { echo "驗證失敗：$1" >&2; exit 1; }
@@ -104,3 +115,4 @@ codesign --verify --strict --verbose=1 "$APP_DIR" || fail "簽名驗證失敗"
 echo "完成：$APP_DIR"
 echo "    架構：$(lipo -archs "$APP_DIR/Contents/MacOS/$APP_NAME")"
 echo "    版本：$VERSION ($BUILD_NUMBER)  Bundle ID：$BUNDLE_ID"
+echo "    簽名：$(codesign -dr - "$APP_DIR" 2>&1 | sed -n 's/^designated => //p')"

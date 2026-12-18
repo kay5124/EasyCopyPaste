@@ -319,7 +319,7 @@ private struct PermissionBanner: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("需要「螢幕錄製」權限")
                     .font(.callout.weight(.semibold))
-                Text("到「系統設定 › 隱私權與安全性 › 螢幕錄製」打開 EasyCopyPaste，必要時重新啟動 App。")
+                Text("到「系統設定 › 隱私權與安全性 › 螢幕錄製」打開 EasyCopyPaste，再結束並重新開啟 App。若清單裡已經是開的，先用「−」移除 EasyCopyPaste 再重新加入（App 更新後舊授權會失效）。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
