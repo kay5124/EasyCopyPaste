@@ -53,6 +53,10 @@ swift test
 SIGN_IDENTITY=- bash scripts/build-app.sh
 ```
 
+Before merging, check **Build, test and package** on the latest pull request commit.
+Confirm that the build, tests, ad-hoc signing, ZIP and artifact upload all succeeded.
+Download the ZIP from that run’s artifacts. Publishing a release is a separate tag-triggered workflow.
+
 For UI changes, render the interface off-screen and attach before and after screenshots to your pull request:
 
 ```bash
