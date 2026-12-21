@@ -61,6 +61,7 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
     }
 
     var isVisible: Bool { panel?.isVisible ?? false }
+    var visibleScreen: NSScreen? { isVisible ? panel?.screen : nil }
 
     func toggle(preferredScreen: NSScreen? = nil) {
         isVisible ? hide() : show(preferredScreen: preferredScreen)
@@ -165,6 +166,10 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
         }
         if flags.isEmpty || flags == .command, event.keyCode == 0x33 || event.keyCode == 0x75, !model.selection.isEmpty {
             model.delete(ids: model.selection)
+            return true
+        }
+        if flags.isEmpty, event.keyCode == 0x31, !event.isARepeat, !model.selection.isEmpty {
+            model.openEditorForSelection()
             return true
         }
         return false
@@ -566,6 +571,7 @@ private struct ThumbnailCell: View {
                 }
                 DragSourceRepresentable(
                     onClick: { model.toggleSelection(record.id) },
+                    onDoubleClick: { model.openEditor(for: record) },
                     onHover: { hovering = $0 },
                     dragEntries: { dragEntries() },
                     menu: { contextMenu() }
@@ -593,7 +599,7 @@ private struct ThumbnailCell: View {
                 }
             }
         }
-        .task(id: record.id) {
+        .task(id: ThumbnailLoadID(id: record.id, revision: model.thumbnailRevision(for: record.id))) {
             image = await model.thumbnails.load(url: model.fileURL(for: record), key: record.id.uuidString)
         }
         .accessibilityElement(children: .combine)
@@ -612,6 +618,7 @@ private struct ThumbnailCell: View {
                 Spacer()
                 if hovering {
                     HStack(spacing: 4) {
+                        IconButton(symbol: "arrow.up.left.and.arrow.down.right", help: "預覽與編輯（雙擊或空白鍵）") { model.openEditor(for: record) }
                         IconButton(symbol: "doc.on.doc", help: "複製這張") { model.copy(record) }
                         IconButton(symbol: "trash", help: "刪除這張", destructive: true) { model.delete(ids: [record.id]) }
                     }
@@ -637,6 +644,8 @@ private struct ThumbnailCell: View {
     private func contextMenu() -> NSMenu {
         let menu = NSMenu()
         let count = model.selection.contains(record.id) ? model.selection.count : 1
+        menu.addItem(ClosureMenuItem(title: "放大預覽與編輯", symbol: "arrow.up.left.and.arrow.down.right") { model.openEditor(for: record) })
+        menu.addItem(.separator())
         if count > 1 {
             menu.addItem(ClosureMenuItem(title: "複製所選 \(count) 張", symbol: "doc.on.doc") { model.copySelection() })
         } else {
@@ -655,6 +664,11 @@ private struct ThumbnailCell: View {
         }
         return menu
     }
+}
+
+private struct ThumbnailLoadID: Hashable {
+    let id: UUID
+    let revision: Int
 }
 
 /// 固定深色底白字，蓋在任何截圖內容上（深淺色模式皆同）都讀得清楚。
@@ -717,6 +731,7 @@ struct DragEntry {
 
 private struct DragSourceRepresentable: NSViewRepresentable {
     let onClick: () -> Void
+    let onDoubleClick: () -> Void
     let onHover: (Bool) -> Void
     let dragEntries: () -> [DragEntry]
     let menu: () -> NSMenu
@@ -733,6 +748,7 @@ private struct DragSourceRepresentable: NSViewRepresentable {
 
     private func update(_ view: DragSourceView) {
         view.onClick = onClick
+        view.onDoubleClick = onDoubleClick
         view.onHover = onHover
         view.dragEntries = dragEntries
         view.menuProvider = menu
@@ -742,6 +758,7 @@ private struct DragSourceRepresentable: NSViewRepresentable {
 /// 用 AppKit `NSDraggingSource` 一次拖出多個 `NSDraggingItem`（各帶一個檔案 URL），聊天 App 才能一次收到多張。
 final class DragSourceView: NSView, NSDraggingSource {
     var onClick: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     var dragEntries: (() -> [DragEntry])?
     var menuProvider: (() -> NSMenu)?
@@ -794,8 +811,12 @@ final class DragSourceView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         defer { mouseDownEvent = nil }
-        if !didStartDrag, mouseDownEvent != nil {
-            onClick?()
+        guard !didStartDrag, mouseDownEvent != nil else { return }
+        for action in ThumbnailClick.actions(forClickCount: event.clickCount) {
+            switch action {
+            case .toggleSelection: onClick?()
+            case .openEditor: onDoubleClick?()
+            }
         }
     }
 

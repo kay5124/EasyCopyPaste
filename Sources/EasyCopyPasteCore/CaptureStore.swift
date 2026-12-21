@@ -2,6 +2,7 @@ import Foundation
 
 public enum CaptureStoreError: Error, Equatable {
     case emptyCapture
+    case recordNotFound
 }
 
 public struct PendingCapture: Equatable {
@@ -161,6 +162,18 @@ public final class CaptureStore {
         let pending = makePendingCapture(source: source)
         try fileSystem.writeData(imageData, to: pending.fileURL)
         return try commit(pending)
+    }
+
+    /// 編輯後覆寫原 PNG：保留同一筆紀錄（id、檔名、拍攝時間、批次歸屬與 `#N` 順序都不變），`index.json` 不需改寫。
+    /// 空資料丟 `.emptyCapture`、找不到紀錄丟 `.recordNotFound`，兩者都不碰磁碟；寫檔走 `FileSystem.writeData`（本機為原子寫入）。
+    @discardableResult
+    public func replaceImageData(_ imageData: Data, for id: UUID) throws -> CaptureRecord {
+        guard !imageData.isEmpty else { throw CaptureStoreError.emptyCapture }
+        guard let record = records.first(where: { $0.id == id }) else { throw CaptureStoreError.recordNotFound }
+        try fileSystem.createDirectory(at: capturesDirectory)
+        try fileSystem.writeData(imageData, to: fileURL(for: record))
+        notify()
+        return record
     }
 
     // MARK: - 批次

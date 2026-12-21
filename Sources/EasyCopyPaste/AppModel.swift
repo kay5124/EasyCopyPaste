@@ -23,6 +23,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var retentionLimit: Int
     @Published private(set) var isCapturing = false
     @Published private(set) var storeError: String?
+    /// 編輯後覆寫同一個檔案時遞增，縮圖格以 `(id, revision)` 重新載入，不必換紀錄 id。
+    @Published private(set) var thumbnailRevisions: [UUID: Int] = [:]
 
     let store: CaptureStore
     let thumbnails = ThumbnailCache()
@@ -31,6 +33,7 @@ final class AppModel: ObservableObject {
     var onStateChange: (() -> Void)?
 
     private let clipboard: ClipboardActions
+    private let pasteboard: NSPasteboard
     private let hotKeySettings: HotKeySettingsStore
     private let appSettings: AppSettingsStore
     private let hotKeyCenter = HotKeyCenter()
@@ -38,14 +41,16 @@ final class AppModel: ObservableObject {
     private var recordingMonitor: Any?
     private lazy var panelController = LibraryPanelController(model: self) { [weak self] in self?.frontmostWindowFrame() }
     private lazy var settingsController = SettingsWindowController(model: self)
+    private lazy var editorController = EditorWindowController(model: self)
 
-    init(defaults: UserDefaults = .standard, storeRoot: URL = CaptureStore.defaultRootDirectory) {
+    init(defaults: UserDefaults = .standard, storeRoot: URL = CaptureStore.defaultRootDirectory, pasteboard: NSPasteboard = .general) {
         hotKeySettings = HotKeySettingsStore(storage: defaults)
         appSettings = AppSettingsStore(storage: defaults)
         hotKeys = hotKeySettings.load()
         retentionLimit = appSettings.retentionLimit
         store = CaptureStore(rootDirectory: storeRoot, retentionLimit: appSettings.retentionLimit)
-        clipboard = ClipboardActions(store: store, pasteboard: PasteboardService(writer: SystemPasteboardWriter()))
+        self.pasteboard = pasteboard
+        clipboard = ClipboardActions(store: store, pasteboard: PasteboardService(writer: SystemPasteboardWriter(pasteboard: pasteboard)))
         locator = WindowLocator(provider: CGWindowListProvider(), ownPID: ProcessInfo.processInfo.processIdentifier)
         updates = UpdateCenter(defaults: defaults, hud: hud)
     }
@@ -122,7 +127,7 @@ final class AppModel: ObservableObject {
     func hidePanel() { panelController.hide() }
     var isPanelVisible: Bool { panelController.isVisible }
 
-    private func frontmostWindowFrame() -> CGRect? {
+    func frontmostWindowFrame() -> CGRect? {
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               case .found(let window) = locator.locate(frontmostAppPID: front.processIdentifier),
@@ -191,6 +196,91 @@ final class AppModel: ObservableObject {
 
     func revealInFinder(_ record: CaptureRecord) {
         NSWorkspace.shared.activateFileViewerSelecting([fileURL(for: record)])
+    }
+
+    // MARK: - 預覽與編輯
+
+    func thumbnailRevision(for id: UUID) -> Int {
+        thumbnailRevisions[id] ?? 0
+    }
+
+    /// 編輯視窗的前後切換清單（舊→新，與縮圖 `#N` 一致）。
+    func editorRecords(in tab: LibraryTab) -> [CaptureRecord] {
+        tab == .batch ? store.pendingBatch : store.records
+    }
+
+    /// 開啟編輯視窗前先收起浮動面板，避免 `.floating` 面板蓋住畫布；面板所在螢幕就是編輯視窗要開的螢幕。
+    func openEditor(for record: CaptureRecord, preferredScreen: NSScreen? = nil) {
+        let scope: LibraryTab = tab == .batch && pendingIDs.contains(record.id) ? .batch : .history
+        let screen = preferredScreen ?? panelController.visibleScreen
+        panelController.hide()
+        editorController.open(record: record, scope: scope, preferredScreen: screen)
+    }
+
+    /// 空白鍵：單選開那張，多選開選取中最新的一張。
+    func openEditorForSelection() {
+        guard let newest = store.records(withIDs: selection).last else { return }
+        openEditor(for: newest)
+    }
+
+    func openEditorForLatest(preferredScreen: NSScreen? = nil) {
+        _ = try? store.pruneMissingFiles()
+        guard let latest = store.latest else {
+            hud.show(ClipboardActionOutcome.emptyHistory.message, style: .info)
+            return
+        }
+        panelController.hide()
+        editorController.open(record: latest, scope: .history, preferredScreen: preferredScreen)
+    }
+
+    /// 覆寫原截圖：同一筆紀錄、`#N` 不變；清掉舊縮圖並遞增 revision，再把結果寫進剪貼簿。
+    func saveEditedCapture(_ record: CaptureRecord, pngData: Data) -> Bool {
+        do {
+            try store.replaceImageData(pngData, for: record.id)
+        } catch CaptureStoreError.recordNotFound {
+            hud.show("原截圖已被刪除", style: .warning, detail: "請改用「另存為新張」")
+            return false
+        } catch {
+            hud.show("儲存失敗", style: .warning, detail: error.localizedDescription)
+            return false
+        }
+        thumbnails.evict(keys: [record.id.uuidString])
+        thumbnailRevisions[record.id, default: 0] += 1
+        let outcome = clipboard.copySelection([record.id])
+        let thumbnail = thumbnails.thumbnail(for: fileURL(for: record), key: record.id.uuidString)
+        if outcome.isSuccess {
+            hud.show("已儲存並複製，按 ⌘V 貼上", style: .success, thumbnail: thumbnail)
+        } else {
+            hud.show("已儲存，但複製失敗", style: .warning, detail: outcome.message, thumbnail: thumbnail)
+        }
+        return true
+    }
+
+    /// 另存為新張：原圖不動，新圖進入本次批次並複製。
+    func addEditedCapture(pngData: Data, source: CaptureSource) -> CaptureRecord? {
+        do {
+            let result = try store.add(imageData: pngData, source: source)
+            thumbnails.evict(keys: result.evicted.map(\.id.uuidString))
+            let outcome = clipboard.copyLatest()
+            let thumbnail = thumbnails.thumbnail(for: fileURL(for: result.record), key: result.record.id.uuidString)
+            hud.show(outcome.isSuccess ? "已另存為新張並複製，按 ⌘V 貼上" : "已另存為新張，但複製失敗",
+                     style: outcome.isSuccess ? .success : .warning,
+                     detail: "本次批次 \(store.pendingCount) 張",
+                     thumbnail: thumbnail)
+            return result.record
+        } catch {
+            hud.show("另存失敗", style: .warning, detail: error.localizedDescription)
+            return nil
+        }
+    }
+
+    /// 只寫剪貼簿，不改動任何截圖檔。
+    func copyEditedImage(pngData: Data) {
+        if ImagePasteboard.write(pngData: pngData, pasteboard: pasteboard) {
+            hud.show("已複製編輯結果，按 ⌘V 貼上", style: .success)
+        } else {
+            hud.show(ClipboardActionOutcome.pasteboardFailed.message, style: .warning)
+        }
     }
 
     func openCapturesFolder() {

@@ -82,6 +82,19 @@ public enum PanelPlacement {
         return CGRect(origin: clampKeepingTopLeftVisible(origin, size: size, into: visible), size: size)
     }
 
+    /// 編輯視窗：置中於目標螢幕可視範圍；預設尺寸放不下時等比縮小（保留邊距），不小於 `minSize`，除非螢幕本身更小。
+    public static func centeredFrame(defaultSize: CGSize, minSize: CGSize, target: PanelScreen, margin: CGFloat = edgeMargin) -> CGRect {
+        let visible = target.visibleFrame
+        let available = CGSize(width: max(1, visible.width - margin * 2), height: max(1, visible.height - margin * 2))
+        let shrink = min(1, available.width / defaultSize.width, available.height / defaultSize.height)
+        let size = CGSize(
+            width: min(visible.width, max(minSize.width, (defaultSize.width * shrink).rounded())),
+            height: min(visible.height, max(minSize.height, (defaultSize.height * shrink).rounded()))
+        )
+        let origin = CGPoint(x: (visible.midX - size.width / 2).rounded(), y: (visible.midY - size.height / 2).rounded())
+        return CGRect(origin: clampKeepingTopLeftVisible(origin, size: size, into: visible), size: size)
+    }
+
     private static func clampKeepingTopLeftVisible(_ origin: CGPoint, size: CGSize, into visible: CGRect) -> CGPoint {
         let x = min(max(origin.x, visible.minX), max(visible.minX, visible.maxX - size.width))
         let y = max(min(origin.y, visible.maxY - size.height), min(visible.minY, visible.maxY - size.height))

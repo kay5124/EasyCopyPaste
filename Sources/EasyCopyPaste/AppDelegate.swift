@@ -7,6 +7,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenuController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let directory = DevEditorSelfTest.directory {
+            guard let sampleRoot = try? DevPreviewRenderer.makeSampleStore() else {
+                FileHandle.standardError.write(Data("無法建立假資料，已中止自我檢查\n".utf8))
+                exit(1)
+            }
+            let pasteboard = NSPasteboard(name: NSPasteboard.Name("app.easycopypaste.verify.\(UUID().uuidString)"))
+            let model = AppModel(storeRoot: sampleRoot, pasteboard: pasteboard)
+            model.hud.isMuted = true
+            self.model = model
+            model.start(registerHotKeys: false)
+            DevEditorSelfTest.run(model: model, pasteboard: pasteboard, into: directory, cleaningUp: sampleRoot)
+            return
+        }
         if let request = DevPreviewRenderer.request {
             var sampleRoot: URL?
             if request.usesSampleData {

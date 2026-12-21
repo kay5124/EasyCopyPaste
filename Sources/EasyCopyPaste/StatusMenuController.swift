@@ -60,13 +60,19 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         latest.isEnabled = !model.records.isEmpty
         menu.addItem(latest)
 
+        let clickedMenuBarScreen = menuBarScreenUnderMouse()
+        let editLatest = ClosureMenuItem(title: "編輯最新截圖…", symbol: "arrow.up.left.and.arrow.down.right") { [weak self] in
+            self?.model.openEditorForLatest(preferredScreen: clickedMenuBarScreen)
+        }
+        editLatest.isEnabled = !model.records.isEmpty
+        menu.addItem(editLatest)
+
         let batch = item(.copyPendingBatch, symbol: "square.stack.3d.up", title: "複製本次批次並歸檔（\(pending) 張）") { [weak self] in
             self?.model.perform(.copyPendingBatch)
         }
         batch.isEnabled = pending > 0
         menu.addItem(batch)
 
-        let clickedMenuBarScreen = menuBarScreenUnderMouse()
         menu.addItem(item(.togglePanel, symbol: "rectangle.grid.2x2", title: model.isPanelVisible ? "隱藏縮圖面板" : "顯示縮圖面板") { [weak self] in
             self?.model.togglePanel(preferredScreen: clickedMenuBarScreen)
         })

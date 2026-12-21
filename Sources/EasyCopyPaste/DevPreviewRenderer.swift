@@ -69,6 +69,74 @@ enum DevPreviewRenderer {
         await render(LibraryView(model: model), size: panelSize, appearance: NSAppearance(named: .darkAqua),
                      to: directory.appendingPathComponent("panel-dark.png"))
         model.selection = []
+        if let session = makeEditorSession(model: model) {
+            await renderEditor(session, size: EditorWindowController.defaultSize, appearance: NSAppearance(named: .darkAqua),
+                               to: directory.appendingPathComponent("editor-dark.png"))
+        }
+    }
+
+    /// 編輯器預覽：最新一張假截圖（聊天畫面）＋示範箭頭、方框、馬賽克、步驟編號與文字。
+    private static func makeEditorSession(model: AppModel) -> EditorSession? {
+        let list = model.editorRecords(in: .history)
+        guard let record = list.last, let image = AnnotationRenderer.loadImage(url: model.fileURL(for: record)) else { return nil }
+        let session = EditorSession(record: record, image: image)
+        session.navigation = EditorNavigation(ordinal: list.count, count: list.count, previous: list.dropLast().last, next: nil,
+                                              isPending: model.pendingIDs.contains(record.id))
+        let red = AnnotationStyle(color: .red, size: .medium)
+        session.mutate { document in
+            document.add(.mosaic(CGRect(x: 16, y: 66, width: 270, height: 224)), style: AnnotationStyle(size: .thick))
+            document.add(.rectangle(CGRect(x: 326, y: 270, width: 548, height: 76)), style: red)
+            document.add(.step(center: CGPoint(x: 326, y: 270), number: 1), style: red)
+            document.add(.arrow(start: CGPoint(x: 700, y: 598), end: CGPoint(x: 850, y: 446)), style: AnnotationStyle(color: .red, size: .thick))
+            document.add(.step(center: CGPoint(x: 860, y: 382), number: 2), style: red)
+            document.add(.text(origin: CGPoint(x: 560, y: 604), string: "這則訊息改成藍色"), style: red)
+            document.add(.highlighter([CGPoint(x: 350, y: 548), CGPoint(x: 700, y: 548)]), style: AnnotationStyle(color: .yellow, size: .medium))
+        }
+        session.selectTool(.arrow)
+        return session
+    }
+
+    private static func renderEditorPreviews(model: AppModel, appearance: NSAppearance?, suffix: String, into directory: URL) async {
+        guard let session = makeEditorSession(model: model) else { return }
+        await renderEditor(session, size: EditorWindowController.defaultSize, appearance: appearance,
+                           to: directory.appendingPathComponent("editor-\(suffix).png"))
+        await renderEditor(session, size: EditorWindowController.minSize, appearance: appearance,
+                           to: directory.appendingPathComponent("editor-min-\(suffix).png"))
+        session.selectTool(.select)
+        session.select(session.document.annotations.first { if case .rectangle = $0.kind { return true } else { return false } }?.id)
+        await renderEditor(session, size: EditorWindowController.minSize, appearance: appearance,
+                           to: directory.appendingPathComponent("editor-select-min-\(suffix).png"))
+        session.selectTool(.crop)
+        session.updateCropDraft(CGRect(x: 300, y: 60, width: 880, height: 600))
+        await renderEditor(session, size: EditorWindowController.minSize, appearance: appearance,
+                           to: directory.appendingPathComponent("editor-crop-min-\(suffix).png"))
+        session.applyCrop()
+        await renderEditor(session, size: EditorWindowController.defaultSize, appearance: appearance,
+                           to: directory.appendingPathComponent("editor-cropped-\(suffix).png"))
+    }
+
+    /// 用真正的標題列視窗渲染整個視窗框（含標題列），才看得出工具列在最小寬度下有沒有被裁切。
+    private static func renderEditor(_ session: EditorSession, size: NSSize, appearance: NSAppearance?, to url: URL) async {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.title = "預覽與編輯 · #\(session.navigation.ordinal)"
+        let hosting = NSHostingView(rootView: EditorView(session: session))
+        window.contentView = hosting
+        window.setFrame(NSRect(origin: .zero, size: size), display: false)
+        hosting.layoutSubtreeIfNeeded()
+        session.canvasHost?.fitToWindow()
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        hosting.layoutSubtreeIfNeeded()
+        session.canvasHost?.fitToWindow()
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        let target = hosting.superview ?? hosting
+        guard let rep = target.bitmapImageRepForCachingDisplay(in: target.bounds) else { return }
+        target.cacheDisplay(in: target.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        window.close()
     }
 
     private static func renderAll(model: AppModel, into directory: URL) async {
@@ -99,6 +167,7 @@ enum DevPreviewRenderer {
                                            lastCheckedAt: Date().addingTimeInterval(-60))
             await render(SettingsView(model: model), size: settingsWithUpdateSize, appearance: appearance,
                          to: directory.appendingPathComponent("settings-update-\(suffix).png"))
+            await renderEditorPreviews(model: model, appearance: appearance, suffix: suffix, into: directory)
         }
     }
 
@@ -123,7 +192,7 @@ enum DevPreviewRenderer {
     }
 
     /// 面板用真正的 `FloatingPanel`（含標題列、安全區域）渲染整個視窗框，才抓得到按鈕跑出背景外之類的問題。
-    private static func render<Content: View>(_ view: Content, size: NSSize, appearance: NSAppearance?, to url: URL) async {
+    static func render<Content: View>(_ view: Content, size: NSSize, appearance: NSAppearance?, to url: URL) async {
         let isPanel = Content.self == LibraryView.self
         let window: NSWindow = isPanel
             ? FloatingPanel(contentRect: NSRect(origin: .zero, size: size))

@@ -65,7 +65,13 @@ For behavior that only shows up at runtime (shortcuts, capture, drag and drop), 
 /usr/bin/log show --last 10m --predicate 'subsystem == "app.easycopypaste"'
 ```
 
-The README panel screenshots in `docs/images/` are generated from neutral mock captures with `dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images` (run it from the `.app` so the header shows the real app icon). Never commit real screenshots that could contain personal information.
+For changes to the preview and edit window, also run the end-to-end self-check (mock captures, private pasteboard, no visible windows; exits non-zero on any failure):
+
+```bash
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --verify-editor /tmp/ecp-verify
+```
+
+The README panel and editor screenshots in `docs/images/` are generated from neutral mock captures with `dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images` (run it from the `.app` so the header shows the real app icon). Never commit real screenshots that could contain personal information.
 
 ## Commit messages
 

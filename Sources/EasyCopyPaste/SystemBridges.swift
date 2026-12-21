@@ -23,6 +23,19 @@ final class SystemPasteboardWriter: PasteboardWriting {
     }
 }
 
+/// 編輯器「複製」：只有圖片資料、沒有檔案 URL（不寫磁碟）。附 TIFF 給只認 TIFF 的舊 App。
+enum ImagePasteboard {
+    static func write(pngData: Data, pasteboard: NSPasteboard = .general) -> Bool {
+        pasteboard.clearContents()
+        let item = NSPasteboardItem()
+        item.setData(pngData, forType: .png)
+        if let tiff = NSBitmapImageRep(data: pngData)?.tiffRepresentation {
+            item.setData(tiff, forType: .tiff)
+        }
+        return pasteboard.writeObjects([item])
+    }
+}
+
 struct CGWindowListProvider: WindowListProviding {
     func onScreenWindows() -> [WindowInfo] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]

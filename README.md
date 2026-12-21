@@ -47,10 +47,18 @@
 - **浮動縮圖面板**（<kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd>）。不啟用 App 的 `NSPanel`，分成「本次批次」與「全部歷史」。可以拖一張或多張縮圖，直接丟進任何接受圖片檔的聊天 App 或編輯器（每張都是真實的 PNG 檔案 URL）。點面板以外的地方就會自動收起。
   - **開在你正在用的螢幕。** 每次開啟都會出現在前景視窗所在的螢幕（多螢幕、外接螢幕都適用）；從選單列開啟時，出現在你點的那條選單列的螢幕。調過的面板大小會保留。
   - **拍攝順序編號。** 每張縮圖左下角標 `#1`（最早）到 `#N`（最新），就是複製全部、複製所選與多張拖曳時的貼上順序。「本次批次」只為本次批次編號，「全部歷史」為全部截圖編號。
+- **放大預覽與標註編輯。** 雙擊縮圖、按縮圖右上角的放大按鈕、右鍵選「放大預覽與編輯」、勾選後按 <kbd>Space</kbd>，或從選單列「編輯最新截圖…」開啟編輯視窗。視窗開在你正在用的螢幕中央，會自動收起縮圖面板以免擋住畫布。
+  - **縮放與切換。** 符合視窗、100% 原始尺寸、<kbd>⌘</kbd><kbd>+</kbd>／<kbd>⌘</kbd><kbd>−</kbd>、雙指縮放或 <kbd>⌘</kbd>＋滾輪；放大後可捲動或按住 <kbd>Space</kbd> 拖曳平移。頂部顯示 `#N`、拍攝時間與來源，用 <kbd>←</kbd>／<kbd>→</kbd> 切換上一張／下一張。
+  - **11 種標註工具。** 選取／移動、畫筆、螢光筆、箭頭、矩形框、圓形／橢圓、直線、文字（支援中文輸入法與多行，自帶底框在深淺色截圖上都清楚）、馬賽克（真正像素化，存檔後無法還原）、步驟序號（自動遞增 1、2、3…）、裁切（可拖曳四邊四角，顯示像素尺寸）。8 色高對比調色盤，細／中／粗三檔同時控制線寬與字級；選取已畫的標註再點顏色或粗細可直接改樣式。
+  - **復原與存檔。** 完整復原／重做（含移動、刪除、清除全部與裁切）。一律以原圖真實像素輸出（Retina 截圖維持 2x 與原 DPI）。「儲存並複製」覆寫原截圖（同一張、`#N` 不變、縮圖立即更新）並放上剪貼簿；「另存為新張」保留原圖、把結果加入本次批次；「複製」只寫剪貼簿不改檔。有未儲存的編輯時，關閉或切換前會先詢問。
 - **勾選、複製、刪除。** 點擊勾選，並支援 <kbd>⌘</kbd><kbd>A</kbd>、<kbd>⌘</kbd><kbd>C</kbd>、<kbd>⌫</kbd>、右鍵選單。兩個分頁都直接有「刪除全部」按鈕，按下後需再確認一次：「本次批次」只刪本次批次（不動已歸檔的歷史），「全部歷史」則清空全部。刪除紀錄會一併刪除 PNG 檔。
 - **自動上限淘汰。** 只保留最新 *N* 張（預設 20 張，可設 5～200）。超過時自動刪除最舊的截圖與檔案；調低上限時也會立即生效。
 - **自訂全域快捷鍵。** 具衝突檢查，可單項或全部恢復預設。
 - **自動檢查更新（可關閉）。** 預設每 10 分鐘向 GitHub Releases 查一次最新版本號（支援 ETag，沒有變動時不扣查詢額度）。有新版本時，選單列最上方會出現「有新版本 — 前往下載…」，設定頁可看更新摘要、前往下載頁或略過這個版本；也能隨時從選單列「檢查更新…」手動檢查。只開啟瀏覽器到 Release 頁，不會自動下載或覆蓋 App。
+
+<p align="center">
+  <img src="docs/images/editor-dark.png" width="720" alt="深色模式的預覽與編輯視窗：左側標註工具列，畫布上有馬賽克遮住的側欄、紅框與步驟編號 1、2、箭頭與文字標註，底部為調色盤、粗細與儲存並複製按鈕">
+</p>
 
 <p align="center">
   <img src="docs/images/settings.png" width="520" alt="設定視窗：保存張數、全域快捷鍵、截圖資料夾、權限狀態與軟體更新">
@@ -67,7 +75,24 @@
 | 複製本次批次並歸檔 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>A</kbd> |
 | 顯示／隱藏縮圖面板 | <kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd> |
 
-所有快捷鍵都能在**設定**中更改。快捷鍵使用 Carbon `RegisterEventHotKey` 註冊，不需要輔助使用權限。部分 macOS 版本會拒絕註冊只用 <kbd>⌥</kbd> 或 <kbd>⌥</kbd><kbd>⇧</kbd> 的組合；遇到時設定頁會顯示錯誤，改成加上 <kbd>⌃</kbd> 或 <kbd>⌘</kbd> 即可。
+預覽與編輯視窗內的快捷鍵（輸入文字時不會觸發單鍵工具與方向鍵）：
+
+| 動作 | 快捷鍵 |
+| --- | --- |
+| 選取／移動、畫筆、螢光筆、箭頭、矩形、橢圓、直線、文字、馬賽克、步驟序號、裁切 | <kbd>V</kbd> <kbd>P</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>R</kbd> <kbd>O</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>M</kbd> <kbd>N</kbd> <kbd>C</kbd> |
+| 上一張／下一張 | <kbd>←</kbd>／<kbd>→</kbd> |
+| 放大／縮小／符合視窗 | <kbd>⌘</kbd><kbd>+</kbd>／<kbd>⌘</kbd><kbd>−</kbd>／<kbd>⌘</kbd><kbd>0</kbd> |
+| 平移 | 按住 <kbd>Space</kbd> 拖曳 |
+| 復原／重做 | <kbd>⌘</kbd><kbd>Z</kbd>／<kbd>⇧</kbd><kbd>⌘</kbd><kbd>Z</kbd> |
+| 刪除選取的標註 | <kbd>⌫</kbd> |
+| 確認文字 | <kbd>⌘</kbd><kbd>↵</kbd> 或點畫布空白處 |
+| 套用裁切／取消裁切 | <kbd>↵</kbd>／<kbd>Esc</kbd> |
+| 儲存並複製／複製 | <kbd>⌘</kbd><kbd>S</kbd>／<kbd>⌘</kbd><kbd>C</kbd> |
+| 關閉 | <kbd>Esc</kbd> 或 <kbd>⌘</kbd><kbd>W</kbd> |
+
+畫矩形、橢圓時按住 <kbd>⇧</kbd> 鎖成正方形／正圓，畫直線、箭頭時鎖 45° 角。
+
+所有全域快捷鍵都能在**設定**中更改。快捷鍵使用 Carbon `RegisterEventHotKey` 註冊，不需要輔助使用權限。部分 macOS 版本會拒絕註冊只用 <kbd>⌥</kbd> 或 <kbd>⌥</kbd><kbd>⇧</kbd> 的組合；遇到時設定頁會顯示錯誤，改成加上 <kbd>⌃</kbd> 或 <kbd>⌘</kbd> 即可。
 
 ## 安裝
 
@@ -112,8 +137,8 @@ xattr -dr com.apple.quarantine /Applications/EasyCopyPaste.app
 
 | 模組 | 職責 | 測試方式 |
 | --- | --- | --- |
-| `EasyCopyPasteCore` | 可注入相依的純邏輯：`CaptureStore`（歷史、批次、上限淘汰、`index.json` 持久化與自我修復）、`PasteboardService` 與 `ClipboardActions`（剪貼簿寫入規則）、`HotKeyConfiguration`（預設值、衝突、持久化）、`WindowLocator` 與 `DisplayLocator`（擷取目標選擇）、`ScreenCaptureCommand`（`screencapture` 參數）、`SemanticVersion` 與 `UpdateChecker`（版本比對、GitHub Releases 查詢與 ETag 快取、略過與提醒規則、下載網址白名單）。 | XCTest（`Tests/EasyCopyPasteCoreTests`），使用暫存資料夾與記憶體假物件 |
-| `EasyCopyPaste` | AppKit 與 SwiftUI 介面層：選單列、Carbon 快捷鍵、HUD、支援多檔 `NSDraggingSource` 的浮動面板、設定視窗、更新檢查排程與提示、`screencapture` 程序執行、`os.Logger` 診斷日誌。 | 編譯檢查加人工驗證；`--render-previews` 可離屏渲染介面 |
+| `EasyCopyPasteCore` | 可注入相依的純邏輯：`CaptureStore`（歷史、批次、上限淘汰、`index.json` 持久化與自我修復）、`PasteboardService` 與 `ClipboardActions`（剪貼簿寫入規則）、`HotKeyConfiguration`（預設值、衝突、持久化）、`WindowLocator` 與 `DisplayLocator`（擷取目標選擇）、`ScreenCaptureCommand`（`screencapture` 參數）、`SemanticVersion` 與 `UpdateChecker`（版本比對、GitHub Releases 查詢與 ETag 快取、略過與提醒規則、下載網址白名單）、`AnnotationDocument` 與 `AnnotationRenderer`（標註、選取、裁切、復原重做、原解析度渲染與馬賽克）。 | XCTest（`Tests/EasyCopyPasteCoreTests`），使用暫存資料夾與記憶體假物件 |
+| `EasyCopyPaste` | AppKit 與 SwiftUI 介面層：選單列、Carbon 快捷鍵、HUD、支援多檔 `NSDraggingSource` 的浮動面板、預覽與編輯視窗、設定視窗、更新檢查排程與提示、`screencapture` 程序執行、`os.Logger` 診斷日誌。 | 編譯檢查加人工驗證；`--render-previews` 可離屏渲染介面 |
 
 資料存放在 `~/Library/Application Support/EasyCopyPaste/`（`captures/*.png` 與 `index.json`），設定存在 `UserDefaults`。
 
@@ -137,10 +162,16 @@ bash scripts/build-app.sh
 dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews --sample-data
 ```
 
-重新產生 README 截圖（一律用假截圖，只寫出 `panel-light.png` 與 `panel-dark.png`）：
+重新產生 README 截圖（一律用假截圖，只寫出 `panel-light.png`、`panel-dark.png` 與 `editor-dark.png`）：
 
 ```bash
 dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images
+```
+
+不開視窗、不動系統剪貼簿，用暫存目錄的假截圖實跑編輯器的多螢幕定位、儲存並複製、另存為新張、複製與縮圖刷新，結果寫進 `verify-report.txt`（全部通過才以 0 結束）：
+
+```bash
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --verify-editor /tmp/ecp-verify
 ```
 
 ## 參與貢獻
@@ -156,7 +187,6 @@ dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/
 - [ ] 開機自動啟動（`SMAppService`）
 - [ ] 選用的自動貼上（需使用者主動開啟並授權輔助使用）
 - [ ] 一次截下所有螢幕
-- [ ] 複製前的簡易標註（箭頭、螢光筆、馬賽克）
 
 ## 授權
 

@@ -32,10 +32,15 @@ final class HUDController {
     private var gate = HUDPresentationGate()
     private var hideWorkItem: DispatchWorkItem?
     private static let visibleDuration: TimeInterval = 1.8
+    /// 開發自我檢查時不在螢幕上顯示，只記下最後一則訊息供比對。
+    var isMuted = false
+    private(set) var lastMessage: (text: String, style: HUDStyle)?
 
     init() {}
 
     func show(_ message: String, style: HUDStyle = .success, detail: String? = nil, thumbnail: NSImage? = nil) {
+        lastMessage = (message, style)
+        guard !isMuted else { return }
         hideWorkItem?.cancel()
         hideWorkItem = nil
         if let existing = panel {
