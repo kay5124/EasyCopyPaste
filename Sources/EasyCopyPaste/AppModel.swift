@@ -36,7 +36,7 @@ final class AppModel: ObservableObject {
     private let hotKeyCenter = HotKeyCenter()
     private let locator: WindowLocator
     private var recordingMonitor: Any?
-    private lazy var panelController = LibraryPanelController(model: self)
+    private lazy var panelController = LibraryPanelController(model: self) { [weak self] in self?.frontmostWindowFrame() }
     private lazy var settingsController = SettingsWindowController(model: self)
 
     init(defaults: UserDefaults = .standard) {
@@ -77,6 +77,17 @@ final class AppModel: ObservableObject {
         tab == .batch ? pendingRecords : records
     }
 
+    func visibleCount(for tab: LibraryTab) -> Int {
+        tab == .batch ? pendingIDs.count : records.count
+    }
+
+    func deleteAll(in tab: LibraryTab) {
+        switch tab {
+        case .batch: delete(ids: pendingIDs)
+        case .history: clearHistory()
+        }
+    }
+
     func fileURL(for record: CaptureRecord) -> URL {
         store.fileURL(for: record)
     }
@@ -106,10 +117,19 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func togglePanel() { panelController.toggle() }
+    func togglePanel(preferredScreen: NSScreen? = nil) { panelController.toggle(preferredScreen: preferredScreen) }
     func showPanel() { panelController.show() }
     func hidePanel() { panelController.hide() }
     var isPanelVisible: Bool { panelController.isVisible }
+
+    private func frontmostWindowFrame() -> CGRect? {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              case .found(let window) = locator.locate(frontmostAppPID: front.processIdentifier),
+              let primaryScreen = NSScreen.screens.first
+        else { return nil }
+        return PanelScreenSelector.cocoaRect(fromCoreGraphics: window.bounds, primaryScreenHeight: primaryScreen.frame.height)
+    }
 
     func showSettings() {
         refreshPermission()
@@ -258,7 +278,7 @@ final class AppModel: ObservableObject {
         AppLog.capture.notice("screencapture \(arguments.dropLast().joined(separator: " "), privacy: .public) → \(status)")
 
         if shouldHidePanel {
-            panelController.show()
+            panelController.show(repositions: false)
         }
 
         do {

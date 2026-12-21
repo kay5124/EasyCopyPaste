@@ -35,13 +35,19 @@ enum DevPreviewRenderer {
                 for tab in LibraryTab.allCases {
                     model.tab = tab
                     model.selection = []
-                    await render(LibraryView(model: model), size: NSSize(width: 400, height: 560), appearance: appearance,
+                    await render(LibraryView(model: model), size: panelSize, appearance: appearance,
                                  to: directory.appendingPathComponent("panel-\(tab.rawValue)-\(suffix).png"))
+                    await render(LibraryView(model: model), size: narrowPanelSize, appearance: appearance,
+                                 to: directory.appendingPathComponent("panel-\(tab.rawValue)-narrow-\(suffix).png"))
+                    await render(LibraryView(model: model, confirmingDeleteAll: tab), size: narrowPanelSize, appearance: appearance,
+                                 to: directory.appendingPathComponent("panel-\(tab.rawValue)-confirm-\(suffix).png"))
                 }
                 model.tab = .history
                 model.selection = Set(model.records.prefix(2).map(\.id))
-                await render(LibraryView(model: model), size: NSSize(width: 400, height: 560), appearance: appearance,
+                await render(LibraryView(model: model), size: panelSize, appearance: appearance,
                              to: directory.appendingPathComponent("panel-selection-\(suffix).png"))
+                await render(LibraryView(model: model), size: narrowPanelSize, appearance: appearance,
+                             to: directory.appendingPathComponent("panel-selection-narrow-\(suffix).png"))
                 model.selection = []
                 model.updates.showPreviewState(.upToDate, lastCheckedAt: Date().addingTimeInterval(-180))
                 await render(SettingsView(model: model), size: settingsSize, appearance: appearance,
@@ -54,6 +60,9 @@ enum DevPreviewRenderer {
             exit(0)
         }
     }
+
+    private static let panelSize = LibraryPanelController.defaultSize
+    private static let narrowPanelSize = NSSize(width: 340, height: 560)
 
     /// 設定頁整頁攤開（含軟體更新區塊）才看得出有沒有裁切；有新版時多一張卡片，要更高。
     private static let settingsSize = NSSize(width: 520, height: 870)

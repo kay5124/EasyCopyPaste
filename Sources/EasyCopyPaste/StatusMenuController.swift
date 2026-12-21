@@ -66,8 +66,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         batch.isEnabled = pending > 0
         menu.addItem(batch)
 
+        let clickedMenuBarScreen = menuBarScreenUnderMouse()
         menu.addItem(item(.togglePanel, symbol: "rectangle.grid.2x2", title: model.isPanelVisible ? "隱藏縮圖面板" : "顯示縮圖面板") { [weak self] in
-            self?.model.togglePanel()
+            self?.model.togglePanel(preferredScreen: clickedMenuBarScreen)
         })
         menu.addItem(.separator())
 
@@ -86,6 +87,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(checkItem)
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: "結束 EasyCopyPaste", keyEquivalent: "q") { NSApp.terminate(nil) })
+    }
+
+    /// 多螢幕時每顆都有選單列；選單打開當下滑鼠就在使用者點的那條上，比 `statusItem.button?.window?.screen` 可靠。
+    private func menuBarScreenUnderMouse() -> NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? statusItem.button?.window?.screen
     }
 
     private func item(_ action: HotKeyAction, symbol: String, title: String? = nil, handler: @escaping () -> Void) -> NSMenuItem {

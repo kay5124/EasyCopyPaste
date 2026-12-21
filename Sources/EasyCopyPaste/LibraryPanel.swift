@@ -47,25 +47,54 @@ final class FloatingPanel: NSPanel {
 @MainActor
 final class LibraryPanelController: NSObject, NSWindowDelegate {
     private unowned let model: AppModel
+    private let frontWindowFrame: () -> CGRect?
     private var panel: FloatingPanel?
+    private var hasKnownFrame = false
     private var outsideClickMonitor: Any?
     private static let frameAutosaveName = "EasyCopyPasteLibraryPanel"
+    static let defaultSize = NSSize(width: 400, height: 560)
 
-    init(model: AppModel) {
+    /// `frontWindowFrame` 回傳前景 App（非本 App）最上層視窗的 Cocoa 座標 frame，找不到時回 `nil`。
+    init(model: AppModel, frontWindowFrame: @escaping () -> CGRect?) {
         self.model = model
+        self.frontWindowFrame = frontWindowFrame
     }
 
     var isVisible: Bool { panel?.isVisible ?? false }
 
-    func toggle() {
-        isVisible ? hide() : show()
+    func toggle(preferredScreen: NSScreen? = nil) {
+        isVisible ? hide() : show(preferredScreen: preferredScreen)
     }
 
-    func show() {
+    /// `repositions: false` 用在截圖時暫時收起後放回原位，不跟著前景視窗跳螢幕。
+    func show(preferredScreen: NSScreen? = nil, repositions: Bool = true) {
         let panel = panel ?? makePanel()
         model.refreshPermission()
+        if repositions {
+            place(panel, preferredScreen: preferredScreen)
+        }
         panel.orderFrontRegardless()
         startWatchingOutsideClicks()
+    }
+
+    private func place(_ panel: NSPanel, preferredScreen: NSScreen?) {
+        let screens = NSScreen.screens
+        let metrics = screens.map { PanelScreen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        guard let index = PanelScreenSelector.targetIndex(
+            screens: metrics,
+            preferredIndex: preferredScreen.flatMap { screens.firstIndex(of: $0) },
+            frontWindowFrame: preferredScreen == nil ? frontWindowFrame() : nil,
+            mainIndex: NSScreen.main.flatMap { screens.firstIndex(of: $0) },
+            mouse: NSEvent.mouseLocation
+        ) else { return }
+        let frame = PanelPlacement.frame(
+            current: hasKnownFrame ? panel.frame : nil,
+            defaultSize: Self.defaultSize,
+            minSize: panel.minSize,
+            target: metrics[index]
+        )
+        panel.setFrame(frame, display: false)
+        hasKnownFrame = true
     }
 
     func hide() {
@@ -100,7 +129,7 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> FloatingPanel {
-        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 560))
+        let panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: Self.defaultSize))
         panel.contentView = NSHostingView(rootView: LibraryView(model: model))
         panel.delegate = self
         panel.onCancel = { [weak self] in
@@ -109,18 +138,10 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
         panel.onKeyCommand = { [weak self] event in
             MainActor.assumeIsolated { self?.handleKey(event) ?? false }
         }
-        if !panel.setFrameUsingName(Self.frameAutosaveName) {
-            placeNearRightEdge(panel)
-        }
+        hasKnownFrame = panel.setFrameUsingName(Self.frameAutosaveName)
         panel.setFrameAutosaveName(Self.frameAutosaveName)
         self.panel = panel
         return panel
-    }
-
-    private func placeNearRightEdge(_ panel: NSPanel) {
-        guard let screen = NSScreen.main?.visibleFrame else { return }
-        let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: screen.maxX - size.width - 24, y: screen.maxY - size.height - 24))
     }
 
     private func handleEscape() {
@@ -159,8 +180,13 @@ final class LibraryPanelController: NSObject, NSWindowDelegate {
 
 struct LibraryView: View {
     @ObservedObject var model: AppModel
-    @State private var confirmingClear = false
+    @State private var confirmingDeleteAll: LibraryTab?
     @Environment(\.usesOpaquePanelBackground) private var usesOpaquePanelBackground
+
+    init(model: AppModel, confirmingDeleteAll: LibraryTab? = nil) {
+        self.model = model
+        _confirmingDeleteAll = State(initialValue: confirmingDeleteAll)
+    }
 
     @ViewBuilder
     private var panelBackground: some View {
@@ -200,7 +226,13 @@ struct LibraryView: View {
         .ignoresSafeArea(.container, edges: .top)
         .tint(Brand.accent)
         .onChange(of: model.tab) {
-            confirmingClear = false
+            confirmingDeleteAll = nil
+        }
+        .onChange(of: model.visibleCount(for: model.tab)) { _, count in
+            if count == 0 { confirmingDeleteAll = nil }
+        }
+        .onChange(of: model.selection.isEmpty) { _, isEmpty in
+            if !isEmpty { confirmingDeleteAll = nil }
         }
     }
 
@@ -247,63 +279,81 @@ struct LibraryView: View {
         .padding(.bottom, 10)
     }
 
-    @ViewBuilder
+    /// 說明文字與按鈕分兩排：340pt 最小寬度下「刪除全部」和「複製全部並歸檔」並排才不會壓爆提示文字，各狀態高度也一致。
     private var actionBar: some View {
-        HStack(spacing: 8) {
-            if !model.selection.isEmpty {
-                Text("已選 \(model.selection.count) 張")
-                    .font(.caption.weight(.semibold))
-                Spacer()
-                Button("複製所選") { model.copySelection() }
-                    .help("依拍攝順序（舊→新）複製，不影響本次批次")
-                Button(role: .destructive) {
-                    model.delete(ids: model.selection)
-                } label: {
-                    Text("刪除所選").foregroundStyle(.red)
+        let tab = model.tab
+        let count = model.visibleCount(for: tab)
+        let isConfirming = model.selection.isEmpty && confirmingDeleteAll == tab && count > 0
+        return VStack(alignment: .leading, spacing: 6) {
+            actionStatus(isConfirming: isConfirming, count: count)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if !model.selection.isEmpty {
+                    Spacer()
+                    Button("複製所選") { model.copySelection() }
+                        .help("依拍攝順序（舊→新）複製，不影響本次批次")
+                    Button(role: .destructive) {
+                        model.delete(ids: model.selection)
+                    } label: {
+                        Text("刪除所選").foregroundStyle(.red)
+                    }
+                    Button("取消選取") { model.selection.removeAll() }
+                        .buttonStyle(.borderless)
+                } else if isConfirming {
+                    Spacer()
+                    Button("取消") { confirmingDeleteAll = nil }
+                    Button(role: .destructive) {
+                        confirmingDeleteAll = nil
+                        model.deleteAll(in: tab)
+                    } label: {
+                        Label("確認刪除", systemImage: "trash.fill").foregroundStyle(.red)
+                    }
+                } else {
+                    Button(role: .destructive) {
+                        confirmingDeleteAll = tab
+                    } label: {
+                        Label("刪除全部", systemImage: "trash").foregroundStyle(.red)
+                    }
+                    .disabled(count == 0)
+                    .help(tab == .batch ? "刪除本次批次的截圖（不影響已歸檔的歷史）" : "刪除全部歷史截圖")
+                    Spacer()
+                    if tab == .batch {
+                        Button {
+                            model.copyPendingBatch()
+                        } label: {
+                            Label("複製全部並歸檔", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(count == 0)
+                        .help(shortcutHelp(.copyPendingBatch, fallback: "複製本次批次並歸檔"))
+                    }
                 }
-                Button("取消選取") { model.selection.removeAll() }
-                    .buttonStyle(.borderless)
-            } else if model.tab == .batch {
-                Text("拖曳縮圖到聊天視窗，或一鍵複製後按 ⌘V")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                Spacer()
-                Button {
-                    model.copyPendingBatch()
-                } label: {
-                    Label("複製全部並歸檔", systemImage: "doc.on.doc")
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.pendingIDs.isEmpty)
-                .help(shortcutHelp(.copyPendingBatch, fallback: "複製本次批次並歸檔"))
-            } else if confirmingClear {
-                Text("確定刪除全部 \(model.records.count) 張？")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.red)
-                Spacer()
-                Button("取消") { confirmingClear = false }
-                Button("確認清空", role: .destructive) {
-                    confirmingClear = false
-                    model.clearHistory()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-            } else {
-                Text("保留最新 \(model.retentionLimit) 張，超過自動淘汰")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button(role: .destructive) {
-                    confirmingClear = true
-                } label: {
-                    Label("清空歷史", systemImage: "trash")
-                }
-                .disabled(model.records.isEmpty)
             }
+            .frame(minHeight: 24)
         }
         .controlSize(.small)
-        .frame(minHeight: 24)
+    }
+
+    @ViewBuilder
+    private func actionStatus(isConfirming: Bool, count: Int) -> some View {
+        if !model.selection.isEmpty {
+            Text("已選 \(model.selection.count) 張")
+                .font(.caption.weight(.semibold))
+        } else if isConfirming {
+            Text(model.tab == .batch ? "確定刪除本次批次 \(count) 張？" : "確定刪除全部 \(count) 張？")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.red)
+        } else if model.tab == .batch {
+            Text("拖曳縮圖到聊天視窗，或一鍵複製後按 ⌘V")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Text("保留最新 \(model.retentionLimit) 張，超過自動淘汰")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder
@@ -313,10 +363,11 @@ struct LibraryView: View {
             EmptyStateView(model: model)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            let ordinals = CaptureOrdinal.numbers(newestFirst: items)
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(items) { record in
-                        ThumbnailCell(model: model, record: record)
+                        ThumbnailCell(model: model, record: record, ordinal: ordinals[record.id] ?? 0)
                     }
                 }
                 .padding(14)
@@ -486,6 +537,7 @@ private struct EmptyStateView: View {
 private struct ThumbnailCell: View {
     @ObservedObject var model: AppModel
     let record: CaptureRecord
+    let ordinal: Int
     @State private var image: NSImage?
     @State private var hovering = false
 
@@ -532,6 +584,8 @@ private struct ThumbnailCell: View {
                     .font(.system(size: 10.5, design: .rounded))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
                 Tag(text: record.source.displayName, color: .secondary)
                 if isPending {
@@ -543,7 +597,7 @@ private struct ThumbnailCell: View {
             image = await model.thumbnails.load(url: model.fileURL(for: record), key: record.id.uuidString)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(record.source.displayName)截圖，\(Self.timeFormatter.string(from: record.createdAt))")
+        .accessibilityLabel("第 \(ordinal) 張，\(record.source.displayName)截圖，\(Self.timeFormatter.string(from: record.createdAt))")
     }
 
     private var overlayControls: some View {
@@ -564,6 +618,10 @@ private struct ThumbnailCell: View {
                 }
             }
             Spacer()
+            HStack {
+                OrdinalBadge(number: ordinal)
+                Spacer()
+            }
         }
         .padding(6)
     }
@@ -596,6 +654,24 @@ private struct ThumbnailCell: View {
             menu.addItem(ClosureMenuItem(title: "刪除", symbol: "trash") { model.delete(ids: [record.id]) })
         }
         return menu
+    }
+}
+
+/// 固定深色底白字，蓋在任何截圖內容上（深淺色模式皆同）都讀得清楚。
+private struct OrdinalBadge: View {
+    let number: Int
+
+    var body: some View {
+        Text("#\(number)")
+            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.black.opacity(0.62)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
