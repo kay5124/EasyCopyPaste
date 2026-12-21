@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+### 新增
+
+- **縮圖面板跟隨目前焦點螢幕**：每次開啟縮圖面板會依前景視窗所在螢幕（無前景視窗時退回主螢幕／滑鼠螢幕）自動定位；從選單列開啟時優先出現在點擊的該顆螢幕。已在目標螢幕上時保留原位，切換螢幕時移至右上角可視區並保留使用者調整過的尺寸；截圖暫時收起後放回原位。
+- **縮圖拍攝順序編號**：每張縮圖左下角固定顯示 `#1`（最早拍）至 `#N`（最新拍）編號，與批次複製及多張拖曳的貼上順序一致，刪除中間項目後自動連號，並納入螢幕閱讀器朗讀。
+- **預設顯示「刪除全部」按鈕**：「本次批次」與「全部歷史」兩個分頁未選取項目時皆直接顯示紅色「刪除全部」按鈕，點擊後以行內二次確認防誤刪（批次頁只刪本次批次、不動已歸檔歷史；歷史頁清空全部）。
+
+### 改善
+
+- 修正「確認刪除」按鈕在非作用中面板顯示為白字不易辨識的問題，以及面板最小寬度（340px）下縮圖時間戳折行問題。
+- 更新雙語 README 說明與去敏假截圖預覽（新增 `--sample-data` 與 `--render-readme-images` 離屏產圖模式）。
+
 ## [1.1.1] - 2026-12-19
 
 ### 修正
@@ -49,7 +62,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `scripts/build-app.sh` to build a signed `.app` bundle (Apple Development certificate when available, ad-hoc otherwise), and `scripts/install-app.sh` to install it to `/Applications` and register it with Spotlight.
 - XCTest suite for `EasyCopyPasteCore`, GitHub Actions CI, and a tag-triggered release workflow.
 
-[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/kay5124/EasyCopyPaste/releases/tag/v1.0.0
