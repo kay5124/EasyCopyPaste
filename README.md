@@ -21,9 +21,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/panel-dark.png" width="400" alt="深色模式的浮動縮圖面板，已勾選兩張截圖">
+  <img src="docs/images/panel-dark.png" width="400" alt="深色模式的浮動縮圖面板，全部歷史 4 張依拍攝順序標 #1 到 #4，已勾選兩張">
   &nbsp;
-  <img src="docs/images/panel-light.png" width="400" alt="淺色模式的浮動縮圖面板，顯示全部歷史">
+  <img src="docs/images/panel-light.png" width="400" alt="淺色模式的浮動縮圖面板，全部歷史 4 張標 #1 到 #4，上方有刪除全部按鈕">
 </p>
 
 ## 為什麼要用 EasyCopyPaste？
@@ -45,7 +45,9 @@
 - **本次批次與自動歸檔。** 新截圖會加入本次批次；複製整批後自動歸檔，所有截圖仍保留在歷史裡，之後可以再貼或再拖。
 - **只寫剪貼簿，不搶焦點。** 單張同時寫入 PNG 圖片資料與檔案 URL；多張依拍攝順序寫入檔案 URL。提示以不啟用 App 的 HUD 顯示。
 - **浮動縮圖面板**（<kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd>）。不啟用 App 的 `NSPanel`，分成「本次批次」與「全部歷史」。可以拖一張或多張縮圖，直接丟進任何接受圖片檔的聊天 App 或編輯器（每張都是真實的 PNG 檔案 URL）。點面板以外的地方就會自動收起。
-- **勾選、複製、刪除。** 點擊勾選，並支援 <kbd>⌘</kbd><kbd>A</kbd>、<kbd>⌘</kbd><kbd>C</kbd>、<kbd>⌫</kbd>、右鍵選單，以及需要確認的「清空歷史」。刪除紀錄會一併刪除 PNG 檔。
+  - **開在你正在用的螢幕。** 每次開啟都會出現在前景視窗所在的螢幕（多螢幕、外接螢幕都適用）；從選單列開啟時，出現在你點的那條選單列的螢幕。調過的面板大小會保留。
+  - **拍攝順序編號。** 每張縮圖左下角標 `#1`（最早）到 `#N`（最新），就是複製全部、複製所選與多張拖曳時的貼上順序。「本次批次」只為本次批次編號，「全部歷史」為全部截圖編號。
+- **勾選、複製、刪除。** 點擊勾選，並支援 <kbd>⌘</kbd><kbd>A</kbd>、<kbd>⌘</kbd><kbd>C</kbd>、<kbd>⌫</kbd>、右鍵選單。兩個分頁都直接有「刪除全部」按鈕，按下後需再確認一次：「本次批次」只刪本次批次（不動已歸檔的歷史），「全部歷史」則清空全部。刪除紀錄會一併刪除 PNG 檔。
 - **自動上限淘汰。** 只保留最新 *N* 張（預設 20 張，可設 5～200）。超過時自動刪除最舊的截圖與檔案；調低上限時也會立即生效。
 - **自訂全域快捷鍵。** 具衝突檢查，可單項或全部恢復預設。
 - **自動檢查更新（可關閉）。** 預設每 10 分鐘向 GitHub Releases 查一次最新版本號（支援 ETag，沒有變動時不扣查詢額度）。有新版本時，選單列最上方會出現「有新版本 — 前往下載…」，設定頁可看更新摘要、前往下載頁或略過這個版本；也能隨時從選單列「檢查更新…」手動檢查。只開啟瀏覽器到 Release 頁，不會自動下載或覆蓋 App。
@@ -129,10 +131,16 @@ bash scripts/build-app.sh
 /usr/bin/log show --last 10m --predicate 'subsystem == "app.easycopypaste"'
 ```
 
-不開視窗、不註冊快捷鍵，把介面渲染成 PNG，方便檢查 UI 改動：
+不開視窗、不註冊快捷鍵，把介面渲染成 PNG，方便檢查 UI 改動（加 `--sample-data` 改用暫存目錄裡的中性假截圖，不讀你的真實截圖）：
 
 ```bash
-dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews --sample-data
+```
+
+重新產生 README 截圖（一律用假截圖，只寫出 `panel-light.png` 與 `panel-dark.png`）：
+
+```bash
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images
 ```
 
 ## 參與貢獻

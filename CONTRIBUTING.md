@@ -65,7 +65,7 @@ For behavior that only shows up at runtime (shortcuts, capture, drag and drop), 
 /usr/bin/log show --last 10m --predicate 'subsystem == "app.easycopypaste"'
 ```
 
-The README screenshots in `docs/images/` are generated with `--render-previews` from neutral mock captures. Never commit real screenshots that could contain personal information.
+The README panel screenshots in `docs/images/` are generated from neutral mock captures with `dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images` (run it from the `.app` so the header shows the real app icon). Never commit real screenshots that could contain personal information.
 
 ## Commit messages
 

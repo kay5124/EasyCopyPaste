@@ -39,12 +39,12 @@ final class AppModel: ObservableObject {
     private lazy var panelController = LibraryPanelController(model: self) { [weak self] in self?.frontmostWindowFrame() }
     private lazy var settingsController = SettingsWindowController(model: self)
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, storeRoot: URL = CaptureStore.defaultRootDirectory) {
         hotKeySettings = HotKeySettingsStore(storage: defaults)
         appSettings = AppSettingsStore(storage: defaults)
         hotKeys = hotKeySettings.load()
         retentionLimit = appSettings.retentionLimit
-        store = CaptureStore(rootDirectory: CaptureStore.defaultRootDirectory, retentionLimit: appSettings.retentionLimit)
+        store = CaptureStore(rootDirectory: storeRoot, retentionLimit: appSettings.retentionLimit)
         clipboard = ClipboardActions(store: store, pasteboard: PasteboardService(writer: SystemPasteboardWriter()))
         locator = WindowLocator(provider: CGWindowListProvider(), ownPID: ProcessInfo.processInfo.processIdentifier)
         updates = UpdateCenter(defaults: defaults, hud: hud)

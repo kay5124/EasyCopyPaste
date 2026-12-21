@@ -7,13 +7,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenuController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let model = AppModel()
-        self.model = model
-        if let previewDirectory = DevPreviewRenderer.requestedDirectory {
+        if let request = DevPreviewRenderer.request {
+            var sampleRoot: URL?
+            if request.usesSampleData {
+                do {
+                    sampleRoot = try DevPreviewRenderer.makeSampleStore()
+                } catch {
+                    FileHandle.standardError.write(Data("無法建立假資料，為避免輸出真實截圖已中止：\(error)\n".utf8))
+                    exit(1)
+                }
+            }
+            let model = sampleRoot.map { AppModel(storeRoot: $0) } ?? AppModel()
+            self.model = model
             model.start(registerHotKeys: false)
-            DevPreviewRenderer.run(model: model, into: previewDirectory)
+            DevPreviewRenderer.run(model: model, request: request, cleaningUp: sampleRoot)
             return
         }
+        let model = AppModel()
+        self.model = model
         statusMenu = StatusMenuController(model: model)
         model.start()
         model.updates.start()

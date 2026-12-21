@@ -21,9 +21,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/panel-dark.png" width="400" alt="Floating thumbnail panel in dark mode with two screenshots selected">
+  <img src="docs/images/panel-dark.png" width="400" alt="Floating thumbnail panel in dark mode: four history captures numbered #1 to #4 in capture order, two selected">
   &nbsp;
-  <img src="docs/images/panel-light.png" width="400" alt="Floating thumbnail panel in light mode showing capture history">
+  <img src="docs/images/panel-light.png" width="400" alt="Floating thumbnail panel in light mode: four history captures numbered #1 to #4, with a Delete All button above">
 </p>
 
 > [!NOTE]
@@ -48,7 +48,9 @@ It never simulates key presses and never reads your clipboard history. It only *
 - **Current batch with auto-archive.** New captures join the batch. Copying the batch archives it while keeping everything in history, so you can paste or drag it again later.
 - **Clipboard only, never steals focus.** A single image is written as both PNG data and a file URL; multiple images are written as file URLs in capture order. Toasts are shown in a non-activating HUD.
 - **Floating thumbnail panel** (<kbd>⌥</kbd><kbd>⇧</kbd><kbd>E</kbd>). A non-activating `NSPanel` with batch and history tabs. Drag one or several thumbnails straight into any chat app or editor that accepts dropped image files; each thumbnail is a real PNG file URL. Clicking anywhere outside the panel closes it.
-- **Select, copy, delete.** Multi-select with click, <kbd>⌘</kbd><kbd>A</kbd>, <kbd>⌘</kbd><kbd>C</kbd>, and <kbd>⌫</kbd>, plus a right-click menu and a confirmed "clear history". Deleting a record also deletes its PNG file.
+  - **Opens on the screen you're using.** Each time it opens, the panel appears on the screen of the frontmost window (external monitors included). When opened from the menu bar, it appears on the screen whose menu bar you clicked. Your custom panel size is kept.
+  - **Capture order numbers.** Each thumbnail shows `#1` (oldest) to `#N` (newest) in its lower-left corner, matching the paste order of Copy All, Copy Selected, and multi-item drag. The batch tab numbers only the current batch; the history tab numbers every capture.
+- **Select, copy, delete.** Multi-select with click, <kbd>⌘</kbd><kbd>A</kbd>, <kbd>⌘</kbd><kbd>C</kbd>, and <kbd>⌫</kbd>, plus a right-click menu. Both tabs show a "Delete All" button that asks for confirmation: in the batch tab it deletes only the current batch (archived history stays), in the history tab it deletes every capture. Deleting a record also deletes its PNG file.
 - **Automatic retention.** Keep the newest *N* captures (default 20, range 5 to 200). Older captures and their files are removed automatically, including when you lower the limit.
 - **Customizable global shortcuts** with conflict detection and per-shortcut or global reset to defaults.
 - **Update check (optional).** By default, the app asks GitHub Releases for the latest version number every 10 minutes (with ETag support, so unchanged results don't count against the rate limit). When a new version is out, the top of the menu shows "New version — Download…", and Settings shows the release notes with buttons to open the download page or skip that version. You can also check anytime from the menu. It only opens the release page in your browser; it never downloads or replaces the app by itself.
@@ -132,10 +134,16 @@ Diagnostic logs (shortcut registration, received shortcuts, `screencapture` exit
 /usr/bin/log show --last 10m --predicate 'subsystem == "app.easycopypaste"'
 ```
 
-Render the UI to PNG files without opening windows or registering shortcuts, which is useful for reviewing UI changes:
+Render the UI to PNG files without opening windows or registering shortcuts, which is useful for reviewing UI changes (add `--sample-data` to use neutral mock captures in a temporary folder instead of your real screenshots):
 
 ```bash
-dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-previews /tmp/ecp-previews --sample-data
+```
+
+Regenerate the README screenshots (always from mock captures; writes only `panel-light.png` and `panel-dark.png`):
+
+```bash
+dist/EasyCopyPaste.app/Contents/MacOS/EasyCopyPaste --render-readme-images docs/images
 ```
 
 ## Contributing
