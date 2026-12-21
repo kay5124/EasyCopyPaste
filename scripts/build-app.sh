@@ -9,7 +9,7 @@ cd "$ROOT"
 
 APP_NAME="EasyCopyPaste"
 BUNDLE_ID="${BUNDLE_ID:-app.easycopypaste.EasyCopyPaste}"
-VERSION="${VERSION:-1.2.0}"
+VERSION="${VERSION:-1.3.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
 MIN_MACOS="14.0"
 DIST_DIR="$ROOT/dist"

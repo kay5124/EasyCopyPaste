@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
 ### 新增
 
 - **截圖放大預覽與標註編輯**：雙擊縮圖、縮圖右上角放大按鈕、右鍵「放大預覽與編輯」、勾選後按空白鍵，或選單列「編輯最新截圖…」開啟編輯視窗；視窗開在目前焦點螢幕中央並自動收起縮圖面板。支援符合視窗／100%／⌘+⌘−／雙指與 ⌘＋滾輪縮放、空白鍵拖曳平移、←→ 切換上一張／下一張。
@@ -69,7 +71,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `scripts/build-app.sh` to build a signed `.app` bundle (Apple Development certificate when available, ad-hoc otherwise), and `scripts/install-app.sh` to install it to `/Applications` and register it with Spotlight.
 - XCTest suite for `EasyCopyPasteCore`, GitHub Actions CI, and a tag-triggered release workflow.
 
-[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/kay5124/EasyCopyPaste/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/kay5124/EasyCopyPaste/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kay5124/EasyCopyPaste/compare/v1.0.0...v1.1.0
